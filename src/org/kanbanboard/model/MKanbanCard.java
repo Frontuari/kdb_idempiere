@@ -139,7 +139,8 @@ public class MKanbanCard {
 			statusChangeMessage = statusController.getErrorMessage();
 		} else {
 			if (m_po.get_ColumnIndex("DocAction") >= 0) {
-				if ( (((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Completed)||
+				boolean docCompleted = (!m_po.get_TableName().equals("CVC_Ticket") ? ((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Completed) : false);
+				if ((docCompleted ||
 						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Voided)||
 						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Reversed)||
 						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Closed)) &&
