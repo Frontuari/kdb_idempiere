@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<units size='2'>
+  <unit id='kanbanBoard' version='12.0.0.202611271437' generation='2'>
+    <update id='kanbanBoard' range='[0.0.0,12.0.0.202611271437)' severity='0'/>
+    <properties size='6'>
+      <property name='org.eclipse.equinox.p2.name' value='KanbanBoard'/>
+      <property name='org.eclipse.equinox.p2.provider' value='Frontuari, C.A. &lt;https://frontuari.net&gt;'/>
+      <property name='maven-groupId' value='org.idempiere'/>
+      <property name='maven-artifactId' value='kanbanBoard'/>
+      <property name='maven-version' value='12.0.0-SNAPSHOT'/>
+      <property name='maven-type' value='eclipse-plugin'/>
+    </properties>
+    <provides size='9'>
+      <provided namespace='org.eclipse.equinox.p2.iu' name='kanbanBoard' version='12.0.0.202611271437'/>
+      <provided namespace='osgi.bundle' name='kanbanBoard' version='12.0.0.202611271437'/>
+      <provided namespace='java.package' name='org.kanbanboard.apps.form' version='0.0.0'/>
+      <provided namespace='java.package' name='org.kanbanboard.model' version='0.0.0'/>
+      <provided namespace='java.package' name='org.kanbanboard.process' version='0.0.0'/>
+      <provided namespace='java.package' name='org.kanbanboard.webui.apps.form' version='0.0.0'/>
+      <provided namespace='java.package' name='org.kanbanboard.webui.factory' version='0.0.0'/>
+      <provided namespace='osgi.identity' name='kanbanBoard' version='12.0.0.202611271437'>
+        <properties size='1'>
+          <property name='type' value='osgi.bundle'/>
+        </properties>
+      </provided>
+      <provided namespace='org.eclipse.equinox.p2.eclipse.type' name='bundle' version='1.0.0'/>
+    </provides>
+    <requires size='14'>
+      <required namespace='osgi.bundle' name='zcommon' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zel' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zhtml' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zk' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zkbind' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zkplus' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zul' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='zweb' range='0.0.0'/>
+      <required namespace='osgi.bundle' name='org.adempiere.plugin.utils' range='12.0.0'/>
+      <required namespace='osgi.bundle' name='org.adempiere.ui.zk' range='12.0.0'/>
+      <required namespace='osgi.bundle' name='org.adempiere.base' range='12.0.0'/>
+      <required namespace='java.package' name='org.compiere.apps' range='0.0.0'/>
+      <requiredProperties namespace='osgi.ee' match='(&amp;(osgi.ee=JavaSE)(version=17))'>
+        <description>
+          kanbanBoard
+        </description>
+      </requiredProperties>
+      <required namespace='org.eclipse.equinox.p2.iu' name='kanbanBoard.source' range='[12.0.0.202611271437,12.0.0.202611271437]' optional='true'>
+        <filter>
+          (org.eclipse.update.install.sources=true)
+        </filter>
+      </required>
+    </requires>
+    <artifacts size='1'>
+      <artifact classifier='osgi.bundle' id='kanbanBoard' version='12.0.0.202611271437'/>
+    </artifacts>
+    <touchpoint id='org.eclipse.equinox.p2.osgi' version='1.0.0'/>
+    <touchpointData size='1'>
+      <instructions size='1'>
+        <instruction key='manifest'>
+          Bundle-SymbolicName: kanbanBoard;singleton:=true&#xA;Bundle-Version: 12.0.0.202611271437&#xA;
+        </instruction>
+      </instructions>
+    </touchpointData>
+  </unit>
+  <unit id='kanbanBoard.source' version='12.0.0.202611271437' singleton='false'>
+    <update id='kanbanBoard.source' range='[0.0.0,12.0.0.202611271437)' severity='0'/>
+    <properties size='10'>
+      <property name='df_LT.bundleVendor' value='Frontuari, C.A. &lt;https://frontuari.net&gt;'/>
+      <property name='df_LT.bundleName' value='KanbanBoard Source'/>
+      <property name='org.eclipse.equinox.p2.name' value='%bundleName'/>
+      <property name='org.eclipse.equinox.p2.provider' value='%bundleVendor'/>
+      <property name='org.eclipse.equinox.p2.bundle.localization' value='OSGI-INF/l10n/bundle-src'/>
+      <property name='maven-groupId' value='org.idempiere'/>
+      <property name='maven-artifactId' value='kanbanBoard'/>
+      <property name='maven-version' value='12.0.0-SNAPSHOT'/>
+      <property name='maven-classifier' value='sources'/>
+      <property name='maven-type' value='java-source'/>
+    </properties>
+    <provides size='5'>
+      <provided namespace='org.eclipse.equinox.p2.iu' name='kanbanBoard.source' version='12.0.0.202611271437'/>
+      <provided namespace='osgi.bundle' name='kanbanBoard.source' version='12.0.0.202611271437'/>
+      <provided namespace='osgi.identity' name='kanbanBoard.source' version='12.0.0.202611271437'>
+        <properties size='1'>
+          <property name='type' value='osgi.bundle'/>
+        </properties>
+      </provided>
+      <provided namespace='org.eclipse.equinox.p2.eclipse.type' name='source' version='1.0.0'/>
+      <provided namespace='org.eclipse.equinox.p2.localization' name='df_LT' version='1.0.0'/>
+    </provides>
+    <artifacts size='1'>
+      <artifact classifier='osgi.bundle' id='kanbanBoard.source' version='12.0.0.202611271437'/>
+    </artifacts>
+    <touchpoint id='org.eclipse.equinox.p2.osgi' version='1.0.0'/>
+    <touchpointData size='1'>
+      <instructions size='1'>
+        <instruction key='manifest'>
+          Bundle-SymbolicName: kanbanBoard.source&#xA;Bundle-Version: 12.0.0.202611271437&#xA;
+        </instruction>
+      </instructions>
+    </touchpointData>
+  </unit>
+</units>
