@@ -1,23 +1,165 @@
-Kanban Board in iDempiere
-=================
+# Kanban Board for iDempiere (`kanbanBoard`)
 
-Description
------------
-* [Video guide](http://www.youtube.com/watch?v=1CExXqfpPeE)
-* [Red1's review](http://youtu.be/Rt1aLdrfN3Y)
+## 1. Identificación del Bundle
 
-Features
---------
-- Copyright: 
-    2014 Diego Ruiz
-- License: GPLv2
-- Language: Java
-- IDE: Eclipse
+| Atributo | Valor |
+|---|---|
+| **Nombre Comercial** | Kanban Board — Tableros Visuales Kanban Configurables para iDempiere |
+| **Nombre Técnico (`Bundle-SymbolicName`)** | `kanbanBoard;singleton:=true` |
+| **Versión Actual** | `12.0.0.qualifier` (`MANIFEST.MF`) / `12.0.0-SNAPSHOT` (`pom.xml` heredado del parent) |
+| **Proveedor (`Bundle-Vendor`)** | Frontuari, C.A. (<https://frontuari.net>) *(basado en el plugin open-source original de Diego Ruiz)* |
+| **Activador (`Bundle-Activator`)** | `org.adempiere.plugin.utils.Incremental2PackActivator` (`Bundle-ActivationPolicy: lazy`) |
+| **Compatibilidad Verificada** | iDempiere v12 (`org.idempiere.parent`), Java 17 (`JavaSE-17`), Apache Felix / Equinox OSGi, ZK Web UI |
+| **Paquetes Exportados (`Export-Package`)** | `org.kanbanboard.apps.form`, `org.kanbanboard.model`, `org.kanbanboard.process`, `org.kanbanboard.webui.apps.form`, `org.kanbanboard.webui.factory` |
+| **Licencia** | GNU General Public License v2 (GPL-2.0) |
 
-Documentation
--------------
-- [How to configure](http://wiki.idempiere.org/en/Plugin:_Kanban_Dashboard)
+**Propósito Ejecutivo:**  
+`kanbanBoard` incorpora a iDempiere v12 un motor completo de **tableros visuales Kanban arrastrables (*drag & drop*)** configurables desde el Diccionario de Aplicación sin necesidad de programación. Permite representar cualquier tabla o documento del ERP (Solicitudes `R_Request`, Órdenes, Facturas, Órdenes de Manufactura, Tickets, etc.) como tarjetas organizadas por columnas de estado (`KDB_KanbanStatus`), carriles horizontales o *swimlanes* (`KDB_KanbanSwimlanes`), reglas de prioridad con códigos de color (`KDB_KanbanPriority`), filtros dinámicos (`KDB_Parameter`), límites WIP, actualización automática por temporizador y ejecución directa de procesos (`KDB_KanbanProcess`) o acciones documentales (`DocAction`) al arrastrar tarjetas.
 
-Questions or feedback
--------------
-- Feel free to ask and comment in the iDempiere [forum](https://groups.google.com/forum/#!forum/idempiere)
+---
+
+## 2. Valor Funcional sobre iDempiere ERP
+
+### Problemas de Negocio que Resuelve
+- **Gestión visual de flujos de trabajo y cuellos de botella (WIP):** Convierte listas tabulares de iDempiere en tableros interactivos por estado con conteo de tarjetas, límites máximos por columna (*Work-In-Progress*) y agrupación opcional por carriles horizontales (*Swimlanes*).
+- **Transición de estados y acciones documentales vía *Drag & Drop*:** Al mover una tarjeta de una columna a otra, `DocumentStatusController` actualiza la columna de estado configurada o ejecuta automáticamente el flujo `DocAction` del documento (ej. *Preparar*, *Completar*, *Cerrar*, *Anular*) respetando validaciones del ERP.
+- **Acciones contextuales e indicadores de prioridad:** Permite asociar procesos de iDempiere a nivel de tarjeta, columna o tablero (`KDB_KanbanProcess`), aplicar reglas SQL/valores de prioridad con colores visuales (`KDB_KanbanPriority`) y filtrar tarjetas en vivo mediante parámetros configurables (`KDB_Parameter`) agrupados en un botón de filtro rápido (`KDB_GROUP_PARAMETERS`).
+- **Control de acceso por rol y auto-refresco:** Restringe el acceso a cada tablero mediante `KDB_KanbanControlAccess` y soporta recarga periódica automática en pantallas de monitoreo mediante `KDB_KanbanBoard_RefreshInterval`.
+
+### Flujos Operativos Estándar Modificados o Extendidos
+1. **Cualquier Tabla o Documento `DocAction` de iDempiere:** Opera dinámicamente sobre cualquier tabla configurada en `AD_Table` mediante `KDB_KanbanBoard`, permitiendo abrir el registro fuente (zoom), ejecutar procesos asociados o transicionar su columna de estado / `DocStatus`.
+2. **Menú y Formularios ZK:** Añade la ventana de configuración *Kanban Board Configuration* y dos formularios ZK (*Kanban Board* y *Kanban Status Configuration*).
+
+---
+
+## 3. Arquitectura y Estructura del Plugin
+
+### Estructura Real de Directorios y Paquetes (33 clases Java)
+
+```text
+kanbanboard/
+├── README.md                                       # Documentación técnica del plugin
+├── doc/                                            # Documentación funcional versionada
+│   └── kanbanBoard_v1.0.0.md
+├── META-INF/
+│   ├── MANIFEST.MF                                 # Metadatos OSGi, Export-Package y Require-Bundle
+│   └── 2Pack_1.0.0..11.0.1.zip                     # 21 paquetes 2Pack incrementales
+├── OSGI-INF/                                       # 3 componentes Declarative Services (DS)
+│   ├── KBFormFactory.xml
+│   ├── KBModelFactory.xml
+│   └── KBProcessFactory.xml
+├── packout/
+│   └── KDBpackout_definition.zip                   # Definición histórica de exportación 2Pack
+├── build.properties
+├── pom.xml                                         # Build Maven/Tycho (eclipse-plugin)
+└── src/org/kanbanboard/
+    ├── apps/form/          (5 clases)              # KanbanBoard, KanbanStatus, KanbanBoardPriorityController, KanbanBoardProcessController, ProcessUIElement
+    ├── model/              (22 clases)             # KDB_ModelFactory, DocumentStatusController, KanbanSwimlane, MKanbanCard y 6 tríadas I_*/X_*/M*
+    ├── process/            (1 clase)               # CreateStatusProcess
+    ├── utils/              (1 clase)               # KanbanSQLUtils
+    └── webui/
+        ├── apps/form/      (2 clases)              # WKanbanBoard (1342L), WKanbanStatus (480L)
+        └── factory/        (2 clases)              # KBFormFactory, KBProcessFactory
+```
+
+### Componentes OSGi Registrados (`OSGI-INF/*.xml` y `MANIFEST.MF`)
+
+| Archivo / Origen | Clase Java | Servicio / Punto de Extensión | Ranking | Detalle de Registro |
+|---|---|---|---|---|
+| `MANIFEST.MF` | `org.adempiere.plugin.utils.Incremental2PackActivator` | `Bundle-Activator` | N/A | Aplica incrementalmente los 21 archivos `META-INF/2Pack_*.zip` al activar el bundle. |
+| `OSGI-INF/KBModelFactory.xml` | `org.kanbanboard.model.KDB_ModelFactory` | `org.adempiere.base.IModelFactory` | `100` | Registra 6 modelos: `MKanbanBoard` (`KDB_KanbanBoard`), `MKanbanStatus` (`KDB_KanbanStatus`), `MKanbanPriority` (`KDB_KanbanPriority`), `MKanbanProcess` (`KDB_KanbanProcess`), `MKanbanParameter` (`KDB_Parameter`) y `MKanbanSwimlaneConfiguration` (`KDB_KanbanSwimlanes`). |
+| `OSGI-INF/KBFormFactory.xml` | `org.kanbanboard.webui.factory.KBFormFactory` | `org.adempiere.webui.factory.IFormFactory` | `100` | Registra los 2 formularios ZK: `WKanbanBoard` y `WKanbanStatus`. |
+| `OSGI-INF/KBProcessFactory.xml` | `org.kanbanboard.webui.factory.KBProcessFactory` | `org.adempiere.base.IProcessFactory` | `100` | Registra el proceso `CreateStatusProcess` (*Create Statuses in Kanban Board*). |
+
+### Tablas Nuevas (8 tablas propias — sin alteraciones a tablas estándar)
+
+- **`KDB_KanbanBoard`** (+ **`KDB_KanbanBoard_Trl`**): Definición de cada tablero Kanban (tabla origen, columna de estado, plantilla HTML/campos de tarjeta, cláusula `WHERE`, ordenamiento, resumen).
+- **`KDB_KanbanStatus`**: Columnas/estados del tablero, secuencia, límites WIP, visibilidad y colores.
+- **`KDB_KanbanPriority`**: Reglas de prioridad con rangos y colores visuales para las tarjetas.
+- **`KDB_KanbanProcess`**: Procesos de iDempiere invocables desde el tablero, estado o tarjeta (`AD_Process_ID`).
+- **`KDB_Parameter`**: Parámetros de filtro dinámico configurables para el tablero.
+- **`KDB_KanbanSwimlanes`**: Configuración de carriles horizontales (*swimlanes*) para agrupar tarjetas por un criterio adicional.
+- **`KDB_KanbanControlAccess`**: Control de acceso de roles por tablero Kanban *(operado mediante `GenericPO`)*.
+
+#### Observaciones de Auditoría Técnica (Evidencia en Código)
+1. **Propiedad `${revision}` en `pom.xml`:** `pom.xml` hereda `<version>${revision}</version>` sin definir `<properties><revision>12.0.0-SNAPSHOT</revision></properties>` localmente; en compilación independiente debe pasarse `-Drevision=12.0.0-SNAPSHOT`.
+2. **Directiva `;singleton:=true` en `Bundle-SymbolicName`:** Tycho genera tanto `kanbanBoard-12.0.0-SNAPSHOT.jar` como el artefacto calificado `kanbanBoard;singleton:=true-12.0.0.<timestamp>.jar` en `target/`.
+
+---
+
+## 4. Variables del Sistema (`MSysConfig`)
+
+Se detectaron **2 variables personalizadas** en `WKanbanBoard.java`:
+
+| Nombre de la Variable | Tipo / Valor por Defecto | Nivel (`Client`/`Org`/`System`) | Propósito y Comportamiento |
+|---|---|---|---|
+| `KDB_KanbanBoard_RefreshInterval` | `Integer` / `0` *(desactivado)* | `Client / Org` | En `WKanbanBoard.java:230`, define el intervalo de auto-refresco del tablero en **milisegundos** mediante un `org.zkoss.zul.Timer` repetitivo (ej. `60000` = 1 minuto). Si es `<= 0`, el refresco automático permanece desactivado. |
+| `KDB_GROUP_PARAMETERS` | `Boolean` / `true` | `Client` | En `WKanbanBoard.java:295`, cuando el tablero tiene más de 1 parámetro (`KDB_Parameter`) y esta variable es `true`, agrupa los filtros dentro de un botón emergente *Quick Filter* (`KDB_QuickFilter`); si es `false`, despliega los filtros en línea en la barra superior. |
+
+---
+
+## 5. Compilación y Empaquetado (Build)
+
+El plugin se compila con **Maven + Tycho** (`<packaging>eclipse-plugin</packaging>`), heredando de `org.idempiere:org.idempiere.parent` (`../../../idempiere-release12/org.idempiere.parent/pom.xml`).
+
+### Comandos de Compilación
+
+```bash
+cd /opt/Development/frontuari-plugins/iD12/kanbanboard
+mvn clean verify -Drevision=12.0.0-SNAPSHOT
+```
+
+### Artefactos Generados
+- **Bundle OSGi principal:** `target/kanbanBoard-12.0.0-SNAPSHOT.jar` (o `target/kanbanBoard;singleton:=true-12.0.0.<YYYYMMDDHHMM>.jar`).
+- **Fuentes empaquetadas:** `target/kanbanBoard-12.0.0-SNAPSHOT-sources.jar`.
+
+### Artefactos `2Pack` Embebidos (`META-INF/` — 21 paquetes)
+
+Aplicados automáticamente en orden semántico por `Incremental2PackActivator`:
+- `2Pack_1.0.0.zip`, `2Pack_2.0.0.zip`, `2Pack_2.1.0.zip`, `2Pack_2.1.1.zip` — Ventana *Kanban Board Configuration*, tablas base (`KDB_KanbanBoard`, `KDB_KanbanStatus`, `KDB_KanbanPriority`, `KDB_KanbanControlAccess`, `_Trl`), formularios y proceso inicial.
+- `2Pack_3.1.0.zip`, `2Pack_3.1.1.zip`, `2Pack_5.1.0.zip` — Tabla `KDB_KanbanProcess`, pestaña de procesos y mejoras de campos.
+- `2Pack_6.1.0.zip` a `2Pack_6.1.3.zip` — Migración de nombres de clase hacia `org.kanbanboard.*` (`WKanbanBoard`, `WKanbanStatus`, `CreateStatusProcess`), tabla `KDB_Parameter` y mensajes.
+- `2Pack_7.1.0.zip`, `2Pack_8.1.0.zip`, `2Pack_8.2.0.zip` a `2Pack_8.2.2.zip` — Reglas de validación y soporte de carriles horizontales (`KDB_KanbanSwimlanes`).
+- `2Pack_9.0.0.zip` a `2Pack_9.0.3.zip`, `2Pack_11.0.1.zip` — Mensajes, validaciones y campos adicionales de presentación para versiones recientes de iDempiere.
+
+---
+
+## 6. Guía de Instalación y Despliegue en iDempiere v12
+
+### Dependencias Previas
+- **Bundles core / ZK (`Require-Bundle`):** `org.adempiere.base` (`>= 12.0.0`), `org.adempiere.plugin.utils` (`>= 12.0.0`), `org.adempiere.ui.zk` (`>= 12.0.0`) y bundles ZK (`zcommon`, `zel`, `zhtml`, `zk`, `zkbind`, `zkplus`, `zul`, `zweb`).
+- **Paquetes importados (`Import-Package`):** `org.compiere.apps`.
+- No depende de otros plugins de Frontuari.
+
+### Método A: Consola Web Apache Felix (`/osgi/system/console/bundles`)
+1. Acceder a `https://<servidor>:<puerto>/osgi/system/console/bundles`.
+2. Hacer clic en **Install/Update...**, cargar `target/kanbanBoard-12.0.0-SNAPSHOT.jar`, marcar **Start Bundle** (y **Refresh Packages** en actualizaciones) y confirmar.
+3. Buscar `kanbanBoard` y verificar que su estado sea **`Active`**.
+4. Confirmar en `idempiere.log` / `AD_Package_Imp` la aplicación secuencial de los 21 paquetes `2Pack` (`1.0.0` hasta `11.0.1`).
+5. Ejecutar **Role Access Update** y **Cache Reset**.
+
+### Método B: Línea de Comandos (OSGi Telnet Console — `telnet localhost 12612`)
+
+```bash
+# 1. Conectar a la consola OSGi
+telnet localhost 12612
+
+# 2. Instalar el bundle compilado
+install file:///opt/Development/frontuari-plugins/iD12/kanbanboard/target/kanbanBoard-12.0.0-SNAPSHOT.jar
+
+# 3. Consultar ID asignado
+ss kanbanBoard
+
+# 4. Iniciar el bundle (dispara Incremental2PackActivator y aplica los 21 2Packs en orden)
+start <bundle_id>
+
+# 5. En actualizaciones, refrescar cableado de paquetes
+refresh <bundle_id>
+
+# 6. Verificar estado y servicios DS (KBModelFactory, KBFormFactory, KBProcessFactory)
+diag <bundle_id>
+scr:list | grep kanbanboard
+```
+
+**Orden de aplicación de paquetes `2Pack`:**  
+Al ejecutar `start <bundle_id>`, `Incremental2PackActivator` importa automáticamente los 21 archivos `META-INF/2Pack_*.zip` en orden ascendente de versión (`1.0.0` → `11.0.1`), asegurando que las definiciones iniciales con paquetes legados (`org.idempiere.*` en `1.0.0`) sean actualizadas automáticamente a `org.kanbanboard.*` en `6.1.0` y completadas hasta `11.0.1`.
