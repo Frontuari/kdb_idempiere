@@ -36,7 +36,8 @@ public class KanbanSQLUtils {
 		try {
 			pstmt.setInt(1, parameter);
 		} catch (SQLException e) {
-			e.printStackTrace();
+			DB.close(pstmt);
+			log.log(Level.SEVERE, "Failed to bind statement parameter", e);
 			throw new AdempiereException(e);
 		}
 	}
@@ -90,8 +91,8 @@ public class KanbanSQLUtils {
 	
 	public static String getSummary(String summarySQL, String msgValue) {
 		if (summarySQL != null) {
-			parseContextVariables(summarySQL);
-			if (summarySQL.length() == 0) {
+			summarySQL = parseContextVariables(summarySQL);
+			if (Util.isEmpty(summarySQL)) {
 				return null;
 			}
 			
@@ -146,16 +147,19 @@ public class KanbanSQLUtils {
 		return mf;
 	}
 	
-	private static void parseContextVariables(String sql) {
-		if (sql.indexOf("@") >= 0) {
-			sql = Env.parseContext(Env.getCtx(), 0, sql, false, false);
+	private static String parseContextVariables(String sql) {
+		if (sql != null && sql.indexOf("@") >= 0) {
+			return Env.parseContext(Env.getCtx(), 0, sql, false, false);
 		}
+		return sql;
 	}
 	
 	public static String replaceTokenWithValue(String originalString, String tokenName, String tokenValue) {
-		int j = originalString.indexOf(tokenName);
-		if (j > -1) {
-			return originalString.replaceAll(tokenName, tokenValue);
+		if (originalString == null || tokenName == null || tokenName.isEmpty()) {
+			return originalString;
+		}
+		if (originalString.indexOf(tokenName) > -1) {
+			return originalString.replace(tokenName, tokenValue != null ? tokenValue : "");
 		}
 		return originalString;
 	}

@@ -106,6 +106,8 @@ public class MKanbanSwimlaneConfiguration extends X_KDB_KanbanSwimlanes {
 	
 	public String getSummarySQL() {
 		String summarySql = getKDB_SummarySQL();
+		if (Util.isEmpty(summarySql))
+			return null;
 		return kanbanBoard.addWhereClauseValidation(summarySql);
 	}
 	
@@ -115,7 +117,7 @@ public class MKanbanSwimlaneConfiguration extends X_KDB_KanbanSwimlanes {
 		
 		for (MKanbanStatus status : kanbanBoard.getStatuses()) {
 			for (MKanbanCard card : status.getAllSwimlaneCards(swimlane))
-				recordIds.append("'" + card.getRecordID() + "',");
+				recordIds.append(card.getRecordID()).append(",");
 		}
 		
 		ids = recordIds.toString();

@@ -25,6 +25,8 @@
 
 package org.kanbanboard.apps.form;
 
+import java.util.Objects;
+
 import org.kanbanboard.model.MKanbanStatus;
 
 public class KanbanStatus extends KanbanBoard {
@@ -59,11 +61,11 @@ public class KanbanStatus extends KanbanBoard {
 		for (MKanbanStatus status : getStatuses()) {
 			if (leftToRight) {
 				if (status.getSeqNo() > startSeqNo &&
-						(status.getSeqNo() <= endSeqNo && !status.getName().equals(statusName)))
+						(status.getSeqNo() <= endSeqNo && !Objects.equals(status.getName(), statusName)))
 					status.setSeqNo(status.getSeqNo()-SEQNO_RAISE);
 			} else {
 				if (status.getSeqNo() >= endSeqNo &&
-						(status.getSeqNo() < startSeqNo && !status.getName().equals(statusName)))
+						(status.getSeqNo() < startSeqNo && !Objects.equals(status.getName(), statusName)))
 					status.setSeqNo(status.getSeqNo()+SEQNO_RAISE);
 			}
 		}

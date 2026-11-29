@@ -31,6 +31,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 import org.adempiere.util.Callback;
 import org.adempiere.webui.LayoutUtils;
@@ -175,7 +176,9 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			windowNo = SessionManager.getAppDesktop().registerWindow(this);
 			dynList();
 			jbInit();
-		} catch (Exception ex){}
+		} catch (Exception ex) {
+			log.log(Level.SEVERE, "init", ex);
+		}
 	}
 
 	/**
@@ -255,11 +258,18 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	private void dynList() {
 		//	Fill Process
 		String userPreferenceKanban = Env.getContext(Env.getCtx(), "P|KDB_KanbanBoard_ID");
+		Integer preferredBoardId = null;
+		if (!Util.isEmpty(userPreferenceKanban)) {
+			try {
+				preferredBoardId = Integer.valueOf(userPreferenceKanban.trim());
+			} catch (NumberFormatException e) {
+				log.warning("Invalid P|KDB_KanbanBoard_ID preference: " + userPreferenceKanban);
+			}
+		}
 		for (KeyNamePair process : getProcessList()) {
 			kanbanListbox.addItem(process);
-			if (!Util.isEmpty(userPreferenceKanban)
-					&& process.getKey() == Integer.parseInt(userPreferenceKanban)) {
-				kanbanBoardId = Integer.parseInt(userPreferenceKanban);
+			if (preferredBoardId != null && process.getKey() == preferredBoardId.intValue()) {
+				kanbanBoardId = preferredBoardId.intValue();
 				kanbanListbox.setSelectedKeyNamePair(process);
 			}
 		}
@@ -490,10 +500,11 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 							column.setWidth(equalWidth/2 + "%");
 						else
 							column.setWidth(stdColumnWidth/2 + "px");
-						columns.appendChild(column);
 						column.setAlign("right");
 						column.setVflex("min");
-						column.setLabel(status.getPrintableName().substring(0, 1)+" Queue");
+						String statusLabel = status.getPrintableName();
+						String queuePrefix = !Util.isEmpty(statusLabel) ? statusLabel.substring(0, 1) : "";
+						column.setLabel(queuePrefix + " Queue");
 						column.setStyle("background-color: yellow;");
 						columns.appendChild(column);
 						if (status.getKanbanBoard().getKDB_SummarySQL() != null) {
@@ -513,7 +524,6 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 					else
 						column.setWidth(stdColumnWidth + "px");
 					
-					columns.appendChild(column);
 					column.setAlign("center");
 					columns.appendChild(column);
 					if (status.getTotalCards() != 0)
@@ -781,7 +791,8 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 
 			Div content = new Div();
 	    	div.appendChild(content);
-	    	content.setStyle("color:"+card.getTextColor());
+	    	if (!Util.isEmpty(card.getTextColor()))
+	    		content.setStyle("color:" + card.getTextColor());
 	    	Html htmlCard = new Html();
 	        content.appendChild(htmlCard);
 	        htmlCard.setContent(htmlText);
@@ -791,7 +802,8 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 
 			for (String token : tokens) {
 				Label label = new Label(token);
-				label.setStyle("color:"+card.getTextColor());
+				if (!Util.isEmpty(card.getTextColor()))
+					label.setStyle("color:" + card.getTextColor());
 				div.appendChild(label);
 			}
 		}
@@ -964,15 +976,19 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 				Cell endItem = (Cell) me.getTarget();
 
 				MKanbanCard startField = mapCellColumn.get(startItem);
+				if (startField == null)
+					return;
 				MKanbanStatus startStatus = startField.getBelongingStatus(); 
 				MKanbanCard endField = mapCellColumn.get(endItem);
 				MKanbanStatus endStatus;
 
 				if (endField == null && mapEmptyCellField.get(me.getTarget()) != null) {
 					// check empty cells
-					endStatus= mapEmptyCellField.get(me.getTarget());
-				} else {
+					endStatus = mapEmptyCellField.get(me.getTarget());
+				} else if (endField != null) {
 					endStatus = endField.getBelongingStatus();
+				} else {
+					return;
 				}
 				
 
@@ -981,8 +997,9 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 				else {
 					//Change swimlane as well if it is active
 					if (getActiveSwimlane() != null) {
-						String endSwimlaneValue = endField != null ? endField.getSwimlaneValue() : mapEmptyCellSwimlane.get(me.getTarget()).getValue();
-						if (!swapSwimlanes(startField, endSwimlaneValue))
+						KanbanSwimlane emptySwimlane = mapEmptyCellSwimlane.get(me.getTarget());
+						String endSwimlaneValue = endField != null ? endField.getSwimlaneValue() : (emptySwimlane != null ? emptySwimlane.getValue() : null);
+						if (endSwimlaneValue != null && !swapSwimlanes(startField, endSwimlaneValue))
 							Dialog.warn(windowNo, Msg.parseTranslation(Env.getCtx(), startField.getStatusChangeMessage()));
 					}
 					repaintCards();
@@ -990,6 +1007,8 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			} else if (me.getTarget() instanceof Row) { //Swim lane Header
 				Row endSwimlane = (Row) me.getTarget();
 				MKanbanCard draggedCard = mapCellColumn.get(startItem);
+				if (draggedCard == null)
+					return;
 				if (!swapSwimlanes(draggedCard, endSwimlane))
 					Dialog.warn(windowNo, Msg.parseTranslation(Env.getCtx(), draggedCard.getStatusChangeMessage()));
 				else 
@@ -1116,7 +1135,9 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	
 	private void runMenuItemProcess(Menuitem selectedItem, int referenceID) {
 		Integer AD_Process_ID = (Integer) selectedItem.getAttribute(PROCESS_ID_KEY);
-		if (AD_Process_ID == KanbanBoardProcessController.COMPLETE_ALL_ID)
+		if (AD_Process_ID == null)
+			return;
+		if (AD_Process_ID.intValue() == KanbanBoardProcessController.COMPLETE_ALL_ID)
 			runCompleteAllCards(referenceID);
 		else if (isMoveCardProcess(AD_Process_ID)) {
 			moveCard(AD_Process_ID, referenceID);
@@ -1147,8 +1168,10 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	
 	private void collapseSwimlane(Row selectedRow) {
 		String value = (String) selectedRow.getAttribute(KDB_SWIMLANE_ATTRIBUTE);
-		
-		for (Row row : swimlaneRowsMap.get(value))
+		List<Row> rows = swimlaneRowsMap.get(value);
+		if (rows == null)
+			return;
+		for (Row row : rows)
 			row.setVisible(!row.isVisible());
 	}
 	

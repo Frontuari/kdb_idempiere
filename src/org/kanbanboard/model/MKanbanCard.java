@@ -33,6 +33,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 import org.compiere.model.MColumn;
 import org.compiere.model.MRefList;
@@ -138,12 +140,14 @@ public class MKanbanCard {
 			success = statusController.changeDocStatus(newStatusValue);
 			statusChangeMessage = statusController.getErrorMessage();
 		} else {
-			if (m_po.get_ColumnIndex("DocAction") >= 0) {
-				if ( (((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Completed)||
-						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Voided)||
-						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Reversed)||
-						((DocAction) m_po).getDocStatus().equals(DocAction.STATUS_Closed)) &&
-						!MColumn.get(Env.getCtx(), m_po.get_TableName(), statusColumn).isAlwaysUpdateable()) {
+			if (m_po instanceof DocAction && m_po.get_ColumnIndex("DocAction") >= 0) {
+				String docStatus = ((DocAction) m_po).getDocStatus();
+				MColumn col = MColumn.get(Env.getCtx(), m_po.get_TableName(), statusColumn);
+				if ((DocAction.STATUS_Completed.equals(docStatus) ||
+						DocAction.STATUS_Voided.equals(docStatus) ||
+						DocAction.STATUS_Reversed.equals(docStatus) ||
+						DocAction.STATUS_Closed.equals(docStatus)) &&
+						(col == null || !col.isAlwaysUpdateable())) {
 					statusChangeMessage = "KDB_CompletedCard";
 					return false;
 				}
@@ -156,16 +160,16 @@ public class MKanbanCard {
 	
 	public void getPriorityColor() {
 
-		if (kanbanBoard.hasPriorityOrder() && kanbanBoard.getPriorityRules().size() > 0) {
+		if (priorityValue != null && kanbanBoard.hasPriorityOrder() && kanbanBoard.getPriorityRules().size() > 0) {
 			for (MKanbanPriority priorityRule : kanbanBoard.getPriorityRules()) {
-				BigDecimal minValue = new BigDecimal(priorityRule.getMinValue());
-				BigDecimal maxValue = new BigDecimal(priorityRule.getMaxValue());
+				BigDecimal minValue = BigDecimal.valueOf(priorityRule.getMinValue());
+				BigDecimal maxValue = BigDecimal.valueOf(priorityRule.getMaxValue());
 
 				if (priorityValue.compareTo(minValue) >= 0 && priorityValue.compareTo(maxValue) <= 0) {
 					MPrintColor priorityColor = MPrintColor.get(Env.getCtx(), priorityRule.getKDB_PriorityColor_ID());
-					MPrintColor PriorityTextColor = MPrintColor.get(Env.getCtx(), priorityRule.getKDB_PriorityTextColor_ID());
-					cardColor = priorityColor.getName();
-					textColor = PriorityTextColor.getName();
+					MPrintColor priorityTextColor = MPrintColor.get(Env.getCtx(), priorityRule.getKDB_PriorityTextColor_ID());
+					cardColor = priorityColor != null ? priorityColor.getName() : null;
+					textColor = priorityTextColor != null ? priorityTextColor.getName() : null;
 					break;
 				}
 			} 
@@ -265,7 +269,7 @@ public class MKanbanCard {
 			
 			//devCoffee - 5377 - Check if is sql
 			//Changed () to ENDSQL to support sub queries and be more robust
-			if (inStr.substring(0, 4).equals("SQL=")) {
+			if (inStr.startsWith("SQL=")) {
 				if (inStr.indexOf("ENDSQL") == -1) {
 					log.severe("SQL statement not properly closed");
 					return "";
@@ -333,7 +337,7 @@ public class MKanbanCard {
 					break;
 				}
 				token = inStr.substring(0, j);
-				newQuery = newQuery.replaceFirst("@" + token + "@", "?");
+				newQuery = newQuery.replaceFirst(Pattern.quote("@" + token + "@"), "?");
 				params.add(parseVariable(token, null, po));
 				
 				inStr = inStr.substring(j+1, inStr.length());	// from second @
@@ -366,13 +370,19 @@ public class MKanbanCard {
 
 				if (index != -1) {
 					MColumn column = MColumn.get(Env.getCtx(), po.get_TableName(), po.get_ColumnName(index));
-					MTable table = MTable.get(Env.getCtx(),column.getReferenceTableName());
-
-					subRecordId = (Integer)po.get_Value(outStr.toString());
-					if(subRecordId==null)
+					if (column == null)
 						return "";
-					PO subPo = table.getPO(subRecordId, null);						
-					return parseVariable(variable,format,subPo);
+					MTable table = MTable.get(Env.getCtx(), column.getReferenceTableName());
+					if (table == null)
+						return "";
+
+					subRecordId = (Integer) po.get_Value(outStr.toString());
+					if (subRecordId == null)
+						return "";
+					PO subPo = table.getPO(subRecordId, null);
+					if (subPo == null)
+						return "";
+					return parseVariable(variable, format, subPo);
 				}
 			}
 
@@ -382,7 +392,9 @@ public class MKanbanCard {
 		//
 		MColumn col = MColumn.get(Env.getCtx(), po.get_TableName(), variable);
 		Object value = null;
-		if (col != null && col.isSecure()) {
+		if (col == null) {
+			value = po.get_Value(index);
+		} else if (col.isSecure()) {
 			value = "********";
 		} else if (col.getAD_Reference_ID() == DisplayType.Date || col.getAD_Reference_ID() == DisplayType.DateTime || col.getAD_Reference_ID() == DisplayType.Time) {
 			SimpleDateFormat sdf;
@@ -432,7 +444,8 @@ public class MKanbanCard {
 			if (rs.next()) {
 				switch (rs.getMetaData().getColumnType(1)) {
 				case java.sql.Types.BINARY:
-					result = Base64.getEncoder().encodeToString(rs.getBytes(1));
+					byte[] bytes = rs.getBytes(1);
+					result = bytes != null ? Base64.getEncoder().encodeToString(bytes) : "";
 					break;
 
 				default:
@@ -442,7 +455,7 @@ public class MKanbanCard {
 				return result != null ? result : "";
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.log(Level.SEVERE, sql, e);
 			return "";
 		} finally {
 			DB.close(rs, ps);

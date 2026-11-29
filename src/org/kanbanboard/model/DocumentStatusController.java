@@ -25,12 +25,16 @@
 package org.kanbanboard.model;
 
 import java.util.HashMap;
+import java.util.logging.Level;
 
 import org.compiere.model.PO;
 import org.compiere.process.DocAction;
+import org.compiere.util.CLogger;
 import org.compiere.util.Trx;
 
 public class DocumentStatusController {
+	
+	private static final CLogger log = CLogger.getCLogger(DocumentStatusController.class);
 	
 	private String errorMessage = "";
 	private PO po = null;
@@ -94,7 +98,7 @@ public class DocumentStatusController {
 				trx.rollback();
 				return false;
 			} catch (Exception e) {
-				e.printStackTrace();
+				log.log(Level.SEVERE, "Error changing document status to " + targetDocAction, e);
 				errorMessage = e.getLocalizedMessage();
 				trx.rollback();
 				return false;

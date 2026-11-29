@@ -90,7 +90,7 @@ public class KanbanBoardProcessController {
 	}
 	
 	public boolean kanbanHasProcesses() {
-		return (getNumberOfProcesses() > 0  && getProcesses() != null) || kanbanBoard.isDocActionKanbanBoard() || kanbanBoard.isPriorityColumn();
+		return (getProcesses() != null && getNumberOfProcesses() > 0) || kanbanBoard.isDocActionKanbanBoard() || kanbanBoard.isPriorityColumn();
 	}
 	
 	public boolean kanbanHasStatusProcess() {
@@ -168,17 +168,17 @@ public class KanbanBoardProcessController {
 		// clear result from prev time
     	Collection<KeyNamePair> saveKeys = new ArrayList <KeyNamePair>();
     	
-    	if (processType.equals(CARD_PROCESS)) {
+    	if (CARD_PROCESS.equals(processType)) {
     		// Record-ID - Kanban Board -ID
     		saveKeys.add(new KeyNamePair(referenceID, Integer.toString(kanbanBoard.getKDB_KanbanBoard_ID())));
-    	} else if(processType.equals(STATUS_PROCESS)) {
+    	} else if (STATUS_PROCESS.equals(processType)) {
     		// - Status ID -- (Table Reference ID)
     		String statusValue = null;
     		if (kanbanBoard.getStatus(referenceID) != null)
     			statusValue = kanbanBoard.getStatus(referenceID).getStatusValue();
     		
     		saveKeys.add(new KeyNamePair(referenceID, statusValue));
-    	} else if (processType.equals(BOARD_PROCESS)) {
+    	} else if (BOARD_PROCESS.equals(processType)) {
     		//Kanban Board ID - Table ID
     		saveKeys.add (new KeyNamePair(kanbanBoard.getKDB_KanbanBoard_ID(), Integer.toString(kanbanBoard.getAD_Table_ID())));
     	} else

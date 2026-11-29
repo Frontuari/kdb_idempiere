@@ -102,6 +102,8 @@ public class CreateStatusProcess extends SvrProcess {
 	}
 	
 	private boolean statusExistsAlready(String reference) {
+		if (reference == null)
+			return false;
 		for (MKanbanStatus status : kanbanBoard.getStatuses()) {
 			if (reference.equals(status.getStatusValue())) {
 				return true;
@@ -111,6 +113,6 @@ public class CreateStatusProcess extends SvrProcess {
 	}
 	
 	private int getKanbanMaxSeqNo() {
-		return DB.getSQLValueEx(get_TrxName(), "SELECT MAX(SeqNo) FROM KDB_KanbanStatus WHERE KDB_KanbanBoard_ID=?", m_kanbanBoard_id);	
+		return DB.getSQLValueEx(get_TrxName(), "SELECT COALESCE(MAX(SeqNo), 0) FROM KDB_KanbanStatus WHERE KDB_KanbanBoard_ID=?", m_kanbanBoard_id);	
 	}
 }

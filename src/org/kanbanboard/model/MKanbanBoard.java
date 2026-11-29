@@ -32,6 +32,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.logging.Level;
 
@@ -65,7 +67,6 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	private List<MKanbanSwimlaneConfiguration> swimlaneConfigurationRecords;
 	private List<KanbanSwimlane> swimlanesArray = new ArrayList<KanbanSwimlane>();
 	private int numberOfCards = 0;
-	private boolean isRefList = true;
 	private boolean statusProcessed = false;
 	private String summarySql;
 	private MKanbanSwimlaneConfiguration activeSwimlaneRecord;
@@ -97,6 +98,8 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	}
 
 	public MTable getTable() {
+		if (table == null && getAD_Table_ID() > 0)
+			table = MTable.get(getAD_Table_ID());
 		return table;
 	}
 
@@ -289,7 +292,9 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	public void getKanbanCards() {
 
 		if (numberOfCards <= 0) {
-			
+			if (statuses == null || statuses.isEmpty())
+				return;
+
 			initIndexes();
 			String sql = getCardsSQLStatement();
 			if (log.isLoggable(Level.INFO)) 
@@ -308,6 +313,8 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 					id = rs.getInt(idColumnIndex);
 					correspondingColumn = rs.getString(statusColumnIndex);
 					MKanbanStatus status = getStatus(correspondingColumn);
+					if (status == null)
+						continue;
 					BigDecimal priorityValue = hasPriorityOrder() ? rs.getBigDecimal(priorityColumnIndex) : BigDecimal.ZERO;
 					String swimlaneValue = isSwimlaneSelected() ? rs.getString(swimlaneColumnIndex) : "";
 
@@ -449,15 +456,18 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 
 		StringBuilder values = new StringBuilder();
 		values.append("(");
-		for (MKanbanStatus status : statuses) {
-			if (isRefList)
-				values.append("'"+status.getStatusValue()+"'");
+		boolean refList = isRefList();
+		for (int i = 0; i < statuses.size(); i++) {
+			MKanbanStatus status = statuses.get(i);
+			String statusVal = status.getStatusValue();
+			if (refList || statusVal == null || !statusVal.matches("-?\\d+"))
+				values.append(DB.TO_STRING(statusVal));
 			else
-				values.append(status.getStatusValue());
+				values.append(statusVal);
 
-			if (status.equals(statuses.get(statuses.size()-1)))
+			if (i == statuses.size() - 1)
 				values.append(")");
-			else 
+			else
 				values.append(",");
 		}
 
@@ -525,8 +535,10 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	}
 
 	public String getBackgroundColor() {
+		if (getKDB_BackgroundColor_ID() <= 0)
+			return null;
 		MPrintColor priorityColor = MPrintColor.get(Env.getCtx(), getKDB_BackgroundColor_ID());
-		return priorityColor.getName();
+		return priorityColor != null ? priorityColor.getName() : null;
 	}
 	
 	public String getSummarySql() {
@@ -558,9 +570,10 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 		
 		StringBuilder whereClause = new StringBuilder("");
 		String groupByClause = "";
-		int i = sqlQuery.indexOf("WHERE");
+		String upperSql = sqlQuery.toUpperCase(Locale.ROOT);
+		int i = upperSql.indexOf("WHERE");
 		if (i > -1) {
-			int j = sqlQuery.indexOf("GROUP BY");
+			int j = upperSql.indexOf("GROUP BY");
 			if (j > -1) {
 				whereClause.append(sqlQuery.substring(i, j) + " AND " );
 				groupByClause = sqlQuery.substring(j, sqlQuery.length());
@@ -572,8 +585,15 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 		else {
 			whereClause.append(" WHERE ");
 		}
-		
-		whereClause.append(table.getTableName());
+
+		MTable boardTable = getTable();
+		if (keyColumn == null && boardTable != null) {
+			String[] keyColumns = boardTable.getKeyColumns();
+			if (keyColumns != null && keyColumns.length > 0)
+				keyColumn = keyColumns[0];
+		}
+
+		whereClause.append(boardTable.getTableName());
 		whereClause.append(".");
 		whereClause.append(keyColumn);
 		whereClause.append(" IN (");
@@ -602,7 +622,7 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	
 	public String getParamWhere() {
 		
-		if (parameters.isEmpty())
+		if (parameters == null || parameters.isEmpty())
 			getParameters();
 
 		StringBuilder paramWhereSql = new StringBuilder();
@@ -639,8 +659,12 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 
 	public void setActiveSwimlaneRecord(Object value) {
 		Integer columnID = (Integer) value;
-		activeSwimlaneRecord = swimlaneConfigurationRecords.stream()
-				  .filter(swimlane -> columnID == swimlane.getValue())
+		if (columnID == null) {
+			activeSwimlaneRecord = null;
+			return;
+		}
+		activeSwimlaneRecord = getSwimlaneConfigurationRecords().stream()
+				  .filter(swimlane -> columnID.intValue() == swimlane.getValue())
 				  .findAny()
 				  .orElse(null);
 		
@@ -674,7 +698,7 @@ public class MKanbanBoard extends X_KDB_KanbanBoard {
 	
 	public KanbanSwimlane getSwimlane(String value) {
 		for (KanbanSwimlane swimlane : getSwimlanes()) {
-			if (swimlane.getValue().equals(value))
+			if (Objects.equals(swimlane.getValue(), value))
 				return swimlane;
 		}
 		return null;

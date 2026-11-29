@@ -24,6 +24,7 @@
  **********************************************************************/
 package org.kanbanboard.model;
 
+import org.compiere.util.DB;
 import org.compiere.util.Env;
 import org.compiere.util.Msg;
 import org.compiere.util.Util;
@@ -60,8 +61,11 @@ public class KanbanSwimlane {
 		String msgValue = configurationRecord.getKDB_SummaryMsg();
 
 		if (summarySql != null) {
-			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanSwimlaneConfiguration.SWIMLANE_SUMMARY_TOKEN, "'" + value + "'");
-			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanBoard.RECORDS_IDS, configurationRecord.getSwimlaneRecordsID(this));
+			String recordIds = configurationRecord.getSwimlaneRecordsID(this);
+			if (Util.isEmpty(recordIds))
+				return "";
+			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanSwimlaneConfiguration.SWIMLANE_SUMMARY_TOKEN, DB.TO_STRING(value));
+			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanBoard.RECORDS_IDS, recordIds);
 			return KanbanSQLUtils.getSummary(summarySql, msgValue);
 		}
 		return "";

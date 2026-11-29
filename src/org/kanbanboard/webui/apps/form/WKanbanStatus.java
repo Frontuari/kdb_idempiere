@@ -238,7 +238,7 @@ public class WKanbanStatus extends KanbanStatus implements IFormController, Even
 		row = new Row();
 		Label labelAlias =  new Label(Msg.getElement(Env.getCtx(),MKanbanStatus.COLUMNNAME_StatusAlias));
 		editorAlias = new WStringEditor(MKanbanStatus.COLUMNNAME_StatusAlias, false, false, true, 0, 0, null, null);
-		((WStringEditor) editorName).getComponent().setHflex("1");
+		((WStringEditor) editorAlias).getComponent().setHflex("1");
 		row.appendChild(labelAlias.rightAlign());
 		row.appendChild(editorAlias.getComponent());
 		editorAlias.addValueChangeListener(this);
@@ -334,7 +334,6 @@ public class WKanbanStatus extends KanbanStatus implements IFormController, Even
 			for (MKanbanStatus status : getStatuses()) {
 				column = new ListHeader();
 				column.setWidth(equalWidth + "%");
-				columns.appendChild(column);
 				column.setHflex("min");
 				column.setAlign("right");
 				columns.appendChild(column);
@@ -395,11 +394,15 @@ public class WKanbanStatus extends KanbanStatus implements IFormController, Even
 				startHeader = (ListHeader) me.getDragged();
 				startStatus = mapCellColumn.get(startHeader.getColumnIndex());
 			} 
+			if (startStatus == null)
+				return;
 			ListHeader endHeader = null;
 			if (me.getTarget() instanceof ListHeader) {
 
 				endHeader = (ListHeader) me.getTarget();
 				MKanbanStatus endStatus = mapCellColumn.get(endHeader.getColumnIndex());
+				if (endStatus == null)
+					return;
 
 				swapStatuses(startStatus, endStatus);
 				setProperties(startStatus); //update SeqNo

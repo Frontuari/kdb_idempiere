@@ -147,7 +147,13 @@ public class KanbanBoard {
 				pstmt.setInt(3, Env.getAD_Role_ID(Env.getCtx()));
 				rs = pstmt.executeQuery();
 				while (rs.next()) {
-					isReadWrite = rs.getString(1);
+					String val = rs.getString(1);
+					if ("Y".equals(val)) {
+						isReadWrite = "Y";
+						break;
+					} else if (isReadWrite == null) {
+						isReadWrite = val;
+					}
 				}
 
 			} catch (SQLException e) {
@@ -187,6 +193,11 @@ public class KanbanBoard {
 			kanbanBoard = null;
 			processController = null;
 			priorityController = null;
+			statuses = null;
+			boardParameters = null;
+			isReadWrite = null;
+			roleAccessChecked = false;
+			summarySql = null;
 		} else if (kanbanBoard == null || kanbanBoardId != kanbanBoard.get_ID()) {
 			kanbanBoard = new MKanbanBoard(Env.getCtx(), kanbanBoardId, null);
 			processController = new KanbanBoardProcessController(kanbanBoard);
@@ -252,7 +263,7 @@ public class KanbanBoard {
 			@Override
 			public int compare(MKanbanStatus status1, MKanbanStatus status2) {
 				// order by SeqNo
-				return status1.getSeqNo()-(status2.getSeqNo());
+				return Integer.compare(status1.getSeqNo(), status2.getSeqNo());
 			}
 		});
 	}
@@ -387,9 +398,10 @@ public class KanbanBoard {
 			while (it.hasNext()) {
 				MKanbanCard card = it.next();
 				boolean cardCompleted = completeNextCard(card, endStatus);
-				if (cardCompleted) 
+				if (cardCompleted) {
 					it.remove();
-				else 
+					startStatus.setTotalCards(startStatus.getTotalCards() - 1);
+				} else 
 					return Msg.parseTranslation(Env.getCtx(), card.getStatusChangeMessage()) + System.lineSeparator() +  card.getKanbanCardText();
 			}
 		}

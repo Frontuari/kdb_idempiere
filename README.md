@@ -6,7 +6,7 @@
 |---|---|
 | **Nombre Comercial** | Kanban Board — Tableros Visuales Kanban Configurables para iDempiere |
 | **Nombre Técnico (`Bundle-SymbolicName`)** | `kanbanBoard;singleton:=true` |
-| **Versión Actual** | `12.0.0.qualifier` (`MANIFEST.MF`) / `12.0.0-SNAPSHOT` (`pom.xml` heredado del parent) |
+| **Versión Actual** | `12.0.0.qualifier` (`MANIFEST.MF`) / `12.0.0-SNAPSHOT` (`pom.xml`) |
 | **Proveedor (`Bundle-Vendor`)** | Frontuari, C.A. (<https://frontuari.net>) *(basado en el plugin open-source original de Diego Ruiz)* |
 | **Activador (`Bundle-Activator`)** | `org.adempiere.plugin.utils.Incremental2PackActivator` (`Bundle-ActivationPolicy: lazy`) |
 | **Compatibilidad Verificada** | iDempiere v12 (`org.idempiere.parent`), Java 17 (`JavaSE-17`), Apache Felix / Equinox OSGi, ZK Web UI |
@@ -40,7 +40,8 @@
 kanbanboard/
 ├── README.md                                       # Documentación técnica del plugin
 ├── doc/                                            # Documentación funcional versionada
-│   └── kanbanBoard_v1.0.0.md
+│   ├── kanbanBoard_v1.0.0.md
+│   └── kanbanBoard_v1.0.1.md
 ├── META-INF/
 │   ├── MANIFEST.MF                                 # Metadatos OSGi, Export-Package y Require-Bundle
 │   └── 2Pack_1.0.0..11.0.1.zip                     # 21 paquetes 2Pack incrementales
@@ -82,8 +83,17 @@ kanbanboard/
 - **`KDB_KanbanControlAccess`**: Control de acceso de roles por tablero Kanban *(operado mediante `GenericPO`)*.
 
 #### Observaciones de Auditoría Técnica (Evidencia en Código)
-1. **Propiedad `${revision}` en `pom.xml`:** `pom.xml` hereda `<version>${revision}</version>` sin definir `<properties><revision>12.0.0-SNAPSHOT</revision></properties>` localmente; en compilación independiente debe pasarse `-Drevision=12.0.0-SNAPSHOT`.
-2. **Directiva `;singleton:=true` en `Bundle-SymbolicName`:** Tycho genera tanto `kanbanBoard-12.0.0-SNAPSHOT.jar` como el artefacto calificado `kanbanBoard;singleton:=true-12.0.0.<timestamp>.jar` en `target/`.
+1. **`[RESUELTO v1.0.1]` Propiedad `${revision}` en `pom.xml` y Declarative Services:** Se añadió `<properties><revision>12.0.0-SNAPSHOT</revision></properties>` en `pom.xml` para compilación independiente directa (`mvn clean verify`) y se declararon explícitamente los 3 descriptores `OSGI-INF/KB*.xml` en `Service-Component` de `META-INF/MANIFEST.MF` (eliminando la advertencia de comodín en Tycho).
+2. **`[RESUELTO v1.0.1]` Utilidades SQL, portabilidad y parametrización:**
+   - En `KanbanSQLUtils`: se corrigió `parseContextVariables` (antes `void`, no actualizaba `summarySQL`), se cambió `replaceTokenWithValue` de `replaceAll` (regex vulnerable a `$`/`\`) a reemplazo literal seguro (`replace`), y se cerró el `PreparedStatement` en caso de `SQLException` reemplazando `printStackTrace()` por `CLogger`.
+   - En `MKanbanParameter`: se parametrizó `AD_Language = ?` en la consulta `AD_Field_vt`.
+   - En `MKanbanBoard`, `MKanbanStatus`, `MKanbanSwimlaneConfiguration` y `KanbanSwimlane`: se corrigió `getInValues()` para consultar el método `isRefList()` (antes leía un campo booleano muerto siempre `true`), se usó `DB.TO_STRING(...)` y listas numéricas sin comillas para IDs, se evitó ejecutar `IN ()` vacío y se agregó `COALESCE(MAX(SeqNo), 0)` en `CreateStatusProcess`.
+3. **`[RESUELTO v1.0.1]` Estabilidad, nulabilidad y estado en modelos y formularios ZK:**
+   - En `MKanbanBoard`: guardias contra NPE en `getParamWhere()` (`parameters == null`), `getKanbanCards()` (`statuses` vacío / `status == null`), `getBackgroundColor()`, `setActiveSwimlaneRecord()`, `getSwimlane()`, `getTable()` y búsqueda insensible a mayúsculas en `addWhereClauseValidation()`.
+   - En `MKanbanCard`: se sustituyó `inStr.substring(0, 4).equals("SQL=")` por `inStr.startsWith("SQL=")` (evita `StringIndexOutOfBoundsException` con tags cortos como `@ID@`), `Pattern.quote(...)` en `getValueFromSanitizedSQL`, guardias `null` en `parseVariable`, `getPriorityColor`, `changeStatus` (`instanceof DocAction`) y `Base64` (`getTextByQuery`), reemplazando `printStackTrace()` por `CLogger`.
+   - En `MKanbanStatus`: limpieza de `swimlaneCards` y `queuedSwimlaneCards` en `clearCards()` (evita duplicación al refrescar), copia defensiva en `getAllSwimlaneCards()` (evita mutar la lista interna de tarjetas no encoladas), y ordenamiento seguro con `BigDecimal.compareTo`.
+   - En `KanbanBoard`, `KanbanBoardProcessController`, `KanbanStatus`, `DocumentStatusController`, `WKanbanBoard` y `WKanbanStatus`: evaluación determinística de `IsReadWrite = 'Y'` ante múltiples roles incluidos, decremento de `totalCards` en `completeAllCardsInStatus`, corrección del `hflex` de `editorAlias` en `WKanbanStatus`, eliminación de llamadas duplicadas a `appendChild(column)`, registro de excepciones con `CLogger`, y guardias `null` en eventos Drag & Drop, menús contextuales y swimlanes.
+4. **Directiva `;singleton:=true` en `Bundle-SymbolicName`:** Conservada por compatibilidad OSGi de los registros de formularios y activación 2Pack. Tycho empaqueta el artefacto principal en `target/kanbanBoard-12.0.0-SNAPSHOT.jar`.
 
 ---
 
@@ -106,7 +116,7 @@ El plugin se compila con **Maven + Tycho** (`<packaging>eclipse-plugin</packagin
 
 ```bash
 cd /opt/Development/frontuari-plugins/iD12/kanbanboard
-mvn clean verify -Drevision=12.0.0-SNAPSHOT
+mvn clean verify
 ```
 
 ### Artefactos Generados

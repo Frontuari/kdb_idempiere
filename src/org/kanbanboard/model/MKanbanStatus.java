@@ -25,6 +25,7 @@
 
 package org.kanbanboard.model;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -142,6 +143,8 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 	public void clearCards() {
 		records.clear();
 		queuedRecords.clear();
+		swimlaneCards.clear();
+		queuedSwimlaneCards.clear();
 		isExceed = false;
 		cardNumber = 0;
 		queuedCardNumber = 0;
@@ -180,7 +183,9 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 			Collections.sort(records, Collections.reverseOrder(new Comparator<MKanbanCard>() {
 				@Override
 				public int compare(MKanbanCard card1, MKanbanCard card2) {
-					return card1.getPriorityValue().intValue()-(card2.getPriorityValue().intValue());
+					BigDecimal p1 = card1.getPriorityValue() != null ? card1.getPriorityValue() : BigDecimal.ZERO;
+					BigDecimal p2 = card2.getPriorityValue() != null ? card2.getPriorityValue() : BigDecimal.ZERO;
+					return p1.compareTo(p2);
 				}
 			}));
 		}
@@ -215,10 +220,13 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 	}
 
 	public int getMaxNumCards() {
-		if (getMaxNumberCards().intValue() == -1) //This validates that the field is not empty
+		BigDecimal max = getMaxNumberCards();
+		if (max == null)
+			return maxNumCards;
+		if (max.intValue() == -1) //This validates that the field is not empty
 			return 0;
-		if (getMaxNumberCards().intValue() != 0)
-			return getMaxNumberCards().intValue();
+		if (max.intValue() != 0)
+			return max.intValue();
 
 		return maxNumCards;
 	}
@@ -266,8 +274,11 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 		String summarySql = kanbanBoard.getSummarySql();
 		String msgValue = kanbanBoard.get_Translation(MKanbanBoard.COLUMNNAME_KDB_SummaryMsg);
 		if (summarySql != null && getMaxNumCards() > 0) {
-			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, STATUS_SUMMARY_TOKEN, "'" + getStatusValue() + "'");
-			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanBoard.RECORDS_IDS, getStatusRecordsID());
+			String recordIds = getStatusRecordsID();
+			if (recordIds.isEmpty())
+				return null;
+			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, STATUS_SUMMARY_TOKEN, DB.TO_STRING(getStatusValue()));
+			summarySql = KanbanSQLUtils.replaceTokenWithValue(summarySql, MKanbanBoard.RECORDS_IDS, recordIds);
 			return KanbanSQLUtils.getSummary(summarySql, msgValue);
 		}
 		return null;
@@ -282,10 +293,10 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 			StringBuilder recordIds = new StringBuilder();
 
 			for (MKanbanCard record : getRecords())
-				recordIds.append("'" + record.getRecordID() + "',");
+				recordIds.append(record.getRecordID()).append(",");
 
 			for (MKanbanCard queuedRecord : getQueuedRecords())
-				recordIds.append("'" + queuedRecord.getRecordID() + "',");
+				recordIds.append(queuedRecord.getRecordID()).append(",");
 
 			ids = recordIds.toString();
 			//Remove last comma
@@ -316,10 +327,11 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 
 			whereClause.append(column.getColumnName() + " = ");
 			
-			if (kanbanBoard.isRefList())
-				whereClause.append("'" + getStatusValue() + "'");
+			String statusVal = getStatusValue();
+			if (kanbanBoard.isRefList() || statusVal == null || !statusVal.matches("-?\\d+"))
+				whereClause.append(DB.TO_STRING(statusVal));
 			else
-				whereClause.append(getStatusValue());
+				whereClause.append(statusVal);
 
 			whereClause.append(" AND AD_Client_ID IN (0, ?)");
 			whereClause.append(" AND " + getSQLStatement());
@@ -404,7 +416,10 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 	}
 	
 	public MKanbanCard getCard(KanbanSwimlane swimlane) {
-		Iterator<MKanbanCard> iter = swimlaneCards.get(swimlane).iterator();
+		List<MKanbanCard> cards = swimlaneCards.get(swimlane);
+		if (cards == null)
+			return null;
+		Iterator<MKanbanCard> iter = cards.iterator();
 	    while (iter.hasNext()) {
 	    	MKanbanCard c = iter.next();
             iter.remove();
@@ -414,7 +429,10 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 	}
 	
 	public MKanbanCard getQueuedCard(KanbanSwimlane swimlane) {
-		Iterator<MKanbanCard> iter = queuedSwimlaneCards.get(swimlane).iterator();
+		List<MKanbanCard> cards = queuedSwimlaneCards.get(swimlane);
+		if (cards == null)
+			return null;
+		Iterator<MKanbanCard> iter = cards.iterator();
 	    while (iter.hasNext()) {
 	    	MKanbanCard c = iter.next();
             iter.remove();
@@ -424,7 +442,7 @@ public class MKanbanStatus extends X_KDB_KanbanStatus {
 	}
 	
 	public List<MKanbanCard> getAllSwimlaneCards(KanbanSwimlane swimlane) {
-		List<MKanbanCard> allCards = getCards(swimlane);
+		List<MKanbanCard> allCards = new ArrayList<MKanbanCard>(getCards(swimlane));
 		allCards.addAll(getQueuedCards(swimlane));
 		return allCards;
 	}
