@@ -21,9 +21,9 @@
 ## 2. Valor Funcional sobre iDempiere ERP
 
 ### Problemas de Negocio que Resuelve
-- **Gestión visual de flujos de trabajo y cuellos de botella (WIP):** Convierte listas tabulares de iDempiere en tableros interactivos por estado con conteo de tarjetas, límites máximos por columna (*Work-In-Progress*) y agrupación opcional por carriles horizontales (*Swimlanes*).
+- **Gestión visual de flujos de trabajo, avance y cuellos de botella (WIP):** Convierte listas tabulares de iDempiere en tableros interactivos por estado con barra superior de `%` de cumplimiento animada, tarjetas con efecto *cursor hover expands*, conteo de tarjetas, límites máximos por columna (*Work-In-Progress*), agrupación opcional por carriles horizontales (*Swimlanes*) y soporte nativo de Modo Claro / Modo Oscuro (`theme-frontuari`).
 - **Transición de estados y acciones documentales vía *Drag & Drop*:** Al mover una tarjeta de una columna a otra, `DocumentStatusController` actualiza la columna de estado configurada o ejecuta automáticamente el flujo `DocAction` del documento (ej. *Preparar*, *Completar*, *Cerrar*, *Anular*) respetando validaciones del ERP.
-- **Acciones contextuales e indicadores de prioridad:** Permite asociar procesos de iDempiere a nivel de tarjeta, columna o tablero (`KDB_KanbanProcess`), aplicar reglas SQL/valores de prioridad con colores visuales (`KDB_KanbanPriority`) y filtrar tarjetas en vivo mediante parámetros configurables (`KDB_Parameter`) agrupados en un botón de filtro rápido (`KDB_GROUP_PARAMETERS`).
+- **Acciones contextuales e indicadores de prioridad:** Permite asociar procesos de iDempiere a nivel de tarjeta, columna o tablero (`KDB_KanbanProcess`) con menú contextual estilizado e iconos semánticos, aplicar reglas SQL/valores de prioridad con borde lateral de color (`KDB_KanbanPriority`) y filtrar tarjetas en vivo mediante parámetros configurables (`KDB_Parameter`) agrupados en un botón de filtro rápido (`KDB_GROUP_PARAMETERS`).
 - **Control de acceso por rol y auto-refresco:** Restringe el acceso a cada tablero mediante `KDB_KanbanControlAccess` y soporta recarga periódica automática en pantallas de monitoreo mediante `KDB_KanbanBoard_RefreshInterval`.
 
 ### Flujos Operativos Estándar Modificados o Extendidos
@@ -34,14 +34,15 @@
 
 ## 3. Arquitectura y Estructura del Plugin
 
-### Estructura Real de Directorios y Paquetes (33 clases Java)
+### Estructura Real de Directorios y Paquetes (33 clases Java + hoja de estilos CSS)
 
 ```text
 kanbanboard/
 ├── README.md                                       # Documentación técnica del plugin
 ├── doc/                                            # Documentación funcional versionada
 │   ├── kanbanBoard_v1.0.0.md
-│   └── kanbanBoard_v1.0.1.md
+│   ├── kanbanBoard_v1.0.1.md
+│   └── kanbanBoard_v1.1.0.md
 ├── META-INF/
 │   ├── MANIFEST.MF                                 # Metadatos OSGi, Export-Package y Require-Bundle
 │   └── 2Pack_1.0.0..11.0.1.zip                     # 21 paquetes 2Pack incrementales
@@ -55,11 +56,12 @@ kanbanboard/
 ├── pom.xml                                         # Build Maven/Tycho (eclipse-plugin)
 └── src/org/kanbanboard/
     ├── apps/form/          (5 clases)              # KanbanBoard, KanbanStatus, KanbanBoardPriorityController, KanbanBoardProcessController, ProcessUIElement
-    ├── model/              (22 clases)             # KDB_ModelFactory, DocumentStatusController, KanbanSwimlane, MKanbanCard y 6 tríadas I_*/X_*/M*
+    ├── model/              (22 clases)             # KDB_ModelFactory, DocumentStatusController, KanbanSwimlane, MKanbanCard (674L) y 6 tríadas I_*/X_*/M*
     ├── process/            (1 clase)               # CreateStatusProcess
     ├── utils/              (1 clase)               # KanbanSQLUtils
     └── webui/
-        ├── apps/form/      (2 clases)              # WKanbanBoard (1342L), WKanbanStatus (480L)
+        ├── apps/form/      (2 clases)              # WKanbanBoard (1707L), WKanbanStatus (483L)
+        ├── css/            (1 hoja de estilos)     # kanbanboard.css (1411L — Light/Dark Mode, hover expands, barra de progreso y popups)
         └── factory/        (2 clases)              # KBFormFactory, KBProcessFactory
 ```
 
@@ -93,7 +95,11 @@ kanbanboard/
    - En `MKanbanCard`: se sustituyó `inStr.substring(0, 4).equals("SQL=")` por `inStr.startsWith("SQL=")` (evita `StringIndexOutOfBoundsException` con tags cortos como `@ID@`), `Pattern.quote(...)` en `getValueFromSanitizedSQL`, guardias `null` en `parseVariable`, `getPriorityColor`, `changeStatus` (`instanceof DocAction`) y `Base64` (`getTextByQuery`), reemplazando `printStackTrace()` por `CLogger`.
    - En `MKanbanStatus`: limpieza de `swimlaneCards` y `queuedSwimlaneCards` en `clearCards()` (evita duplicación al refrescar), copia defensiva en `getAllSwimlaneCards()` (evita mutar la lista interna de tarjetas no encoladas), y ordenamiento seguro con `BigDecimal.compareTo`.
    - En `KanbanBoard`, `KanbanBoardProcessController`, `KanbanStatus`, `DocumentStatusController`, `WKanbanBoard` y `WKanbanStatus`: evaluación determinística de `IsReadWrite = 'Y'` ante múltiples roles incluidos, decremento de `totalCards` en `completeAllCardsInStatus`, corrección del `hflex` de `editorAlias` en `WKanbanStatus`, eliminación de llamadas duplicadas a `appendChild(column)`, registro de excepciones con `CLogger`, y guardias `null` en eventos Drag & Drop, menús contextuales y swimlanes.
-4. **Directiva `;singleton:=true` en `Bundle-SymbolicName`:** Conservada por compatibilidad OSGi de los registros de formularios y activación 2Pack. Tycho empaqueta el artefacto principal en `target/kanbanBoard-12.0.0-SNAPSHOT.jar`.
+4. **`[RESUELTO v1.1.0]` Modernización UI/UX ZK, Modo Oscuro, Barra de Progreso y Compatibilidad `ValidateReadonlyComponent`:**
+   - Se incorporó `src/org/kanbanboard/webui/css/kanbanboard.css` (inyectado desde classpath vía `org.zkoss.zul.Style` con caché estático `volatile` en `WKanbanBoard`), aislado bajo `.kdb-board-root` y selectores dedicados para popups portaleados, con soporte nativo para Modo Claro y Modo Oscuro (`html[data-ftu-theme="dark"]` de `theme-frontuari` + fallbacks estándar).
+   - Se añadieron en `MKanbanCard` los métodos retrocompatibles `getCompletionPercentage()`, `getCompletionPercentage(String)` y `resolveProgressTierClass(int)` (sin consultas SQL adicionales) y se limpió `parseHTML(String)` para emitir `<div class="kdb-card-html help-content">`.
+   - En `WKanbanBoard`: tarjetas redondeadas con efecto *cursor hover expands* (`fill-mode: backwards` en animación de entrada para no bloquear `:hover`), barra de progreso animada con efecto de recarga y brillo en la parte superior de cada tarjeta, menú contextual estilizado con iconos semánticos y acción rápida *Zoom*, corrección del icono *Refresh* sobre `theme-frontuari`, corrección de colisiones de IDs ZK entre pestañas (`windowNo`) y selectores `Combobox` estilizados (`setAutocomplete(true)`, `setAutodrop(false)`, `setInstantSelect(false)`) compatibles con `ValidateReadonlyComponent`.
+5. **`[INFORMATIVO]` Directiva `;singleton:=true` y artefactos en `target/`:** Se conserva `;singleton:=true` en `Bundle-SymbolicName` por compatibilidad OSGi de los registros de formularios y activación 2Pack. Históricamente `.gitignore` no excluye `target/`, por lo que conviene mantener limpios los binarios compilados al preparar commits o releases (`target/kanbanBoard-12.0.0-SNAPSHOT.jar`).
 
 ---
 
@@ -101,10 +107,10 @@ kanbanboard/
 
 Se detectaron **2 variables personalizadas** en `WKanbanBoard.java`:
 
-| Nombre de la Variable | Tipo / Valor por Defecto | Nivel (`Client`/`Org`/`System`) | Propósito y Comportamiento |
-|---|---|---|---|
-| `KDB_KanbanBoard_RefreshInterval` | `Integer` / `0` *(desactivado)* | `Client / Org` | En `WKanbanBoard.java:230`, define el intervalo de auto-refresco del tablero en **milisegundos** mediante un `org.zkoss.zul.Timer` repetitivo (ej. `60000` = 1 minuto). Si es `<= 0`, el refresco automático permanece desactivado. |
-| `KDB_GROUP_PARAMETERS` | `Boolean` / `true` | `Client` | En `WKanbanBoard.java:295`, cuando el tablero tiene más de 1 parámetro (`KDB_Parameter`) y esta variable es `true`, agrupa los filtros dentro de un botón emergente *Quick Filter* (`KDB_QuickFilter`); si es `false`, despliega los filtros en línea en la barra superior. |
+| Nombre de la Variable | Tipo / Valor por Defecto | Nivel (`Client` / `Org` / `System`) | Clase / Origen en Código | Propósito y Comportamiento |
+|---|---|---|---|---|
+| `KDB_KanbanBoard_RefreshInterval` | `Integer` / `0` *(desactivado)* | `Client` / `Org` | `WKanbanBoard.java:263` | Define el intervalo de auto-refresco del tablero en **milisegundos** mediante un `org.zkoss.zul.Timer` repetitivo (ej. `60000` = 1 minuto). Si es `<= 0`, el refresco automático permanece desactivado. |
+| `KDB_GROUP_PARAMETERS` | `Boolean` / `true` | `Client` | `WKanbanBoard.java:388` | Cuando el tablero tiene más de 1 parámetro (`KDB_Parameter`) y esta variable es `true`, agrupa los filtros dentro del botón emergente *Quick Filter* (`KDB_QuickFilter`, con contador de filtros activos); si es `false`, despliega los filtros en línea en la barra superior. |
 
 ---
 
