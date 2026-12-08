@@ -3,9 +3,10 @@ Bundle-ManifestVersion: 2
 Bundle-Name: KanbanBoard
 Bundle-SymbolicName: kanbanBoard;singleton:=true
 Bundle-Vendor: Frontuari, C.A. <https://frontuari.net>
-Bundle-Version: 12.0.0.202611271440
+Bundle-Version: 12.0.0.202612082104
 Bundle-Activator: org.adempiere.plugin.utils.Incremental2PackActivator
-Service-Component: OSGI-INF/*.xml
+Service-Component: OSGI-INF/KBFormFactory.xml,OSGI-INF/KBModelFactory.xm
+ l,OSGI-INF/KBProcessFactory.xml
 Bundle-ActivationPolicy: lazy
 Export-Package: org.kanbanboard.apps.form,org.kanbanboard.model,org.kanb
  anboard.process,org.kanbanboard.webui.apps.form,org.kanbanboard.webui.f

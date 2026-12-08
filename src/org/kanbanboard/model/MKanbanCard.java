@@ -26,6 +26,7 @@
 package org.kanbanboard.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.text.DecimalFormat;
@@ -33,7 +34,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.compiere.model.MColumn;
@@ -53,6 +56,15 @@ public class MKanbanCard {
 
 	/**	Logger							*/
 	protected transient CLogger	log = CLogger.getCLogger (getClass());
+
+	/** Standard numeric columns checked in order for explicit card completion percentage (0..100). */
+	private static final String[] PROGRESS_COLUMNS = {
+			"Probability", "CompletionPct", "PercentComplete", "Progress", "KDB_Progress"
+	};
+
+	/** Optional HTML data attribute override for custom SQL-driven completion percentage. */
+	private static final Pattern DATA_PROGRESS_PATTERN = Pattern.compile(
+			"data-kdb-progress\\s*=\\s*[\"']\\s*(\\d+(?:\\.\\d+)?)\\s*[\"']", Pattern.CASE_INSENSITIVE);
 
 	private int 		  recordId;
 	private MKanbanBoard  kanbanBoard;
@@ -240,12 +252,189 @@ public class MKanbanCard {
 			return "";
 
 		StringBuilder sb = new StringBuilder();
-		sb.append("<html>\n<body>\n<div class=\"help-content\">\n");
+		sb.append("<div class=\"kdb-card-html help-content\">\n");
 		sb.append(text);
-		sb.append("</div>\n</body>\n</html>");	
+		sb.append("\n</div>");
 
 		return sb.toString();
 	} //parseHTML
+
+	/**
+	 * Resolve the completion/fulfillment percentage (0..100) for this card to render in the
+	 * top progress bar:
+	 * <ol>
+	 *   <li>Explicit numeric column on the underlying PO ({@code Probability}, {@code CompletionPct},
+	 *       {@code PercentComplete}, {@code Progress}, {@code KDB_Progress}).</li>
+	 *   <li>Optional {@code data-kdb-progress="NN"} attribute in the rendered HTML template.</li>
+	 *   <li>Semantic status / funnel progression derived from the card's Kanban status column.</li>
+	 * </ol>
+	 *
+	 * @return integer percentage in {@code [0, 100]}, or {@code null} if unavailable
+	 */
+	public Integer getCompletionPercentage() {
+		return getCompletionPercentage(null);
+	}
+
+	/**
+	 * Resolve completion percentage (0..100), optionally inspecting already-rendered card HTML
+	 * to avoid re-evaluating card SQL templates twice.
+	 *
+	 * @param renderedCardContent already-rendered card text/HTML (optional)
+	 * @return integer percentage in {@code [0, 100]}, or {@code null} if unavailable
+	 */
+	public Integer getCompletionPercentage(String renderedCardContent) {
+		if (m_po != null) {
+			for (String colName : PROGRESS_COLUMNS) {
+				int idx = m_po.get_ColumnIndex(colName);
+				if (idx >= 0) {
+					Object val = m_po.get_Value(idx);
+					if (val instanceof BigDecimal bd) {
+						return Integer.valueOf(clampPercent(bd));
+					} else if (val instanceof Number num) {
+						return Integer.valueOf(clampPercent(BigDecimal.valueOf(num.doubleValue())));
+					}
+				}
+			}
+		}
+
+		if (!Util.isEmpty(renderedCardContent)) {
+			Matcher matcher = DATA_PROGRESS_PATTERN.matcher(renderedCardContent);
+			if (matcher.find()) {
+				try {
+					return Integer.valueOf(clampPercent(new BigDecimal(matcher.group(1))));
+				} catch (NumberFormatException e) {
+					log.log(Level.FINE, "Ignoring invalid data-kdb-progress value", e);
+				}
+			}
+		}
+
+		return resolveStageCompletionPercentage();
+	}
+
+	private Integer resolveStageCompletionPercentage() {
+		if (belongingStatus == null) {
+			return null;
+		}
+		if (m_po != null && m_po.get_ColumnIndex("IsWon") >= 0 && m_po.get_ValueAsBoolean("IsWon")) {
+			return Integer.valueOf(100);
+		}
+		if (isNegativeTerminalStatus(belongingStatus)) {
+			return Integer.valueOf(0);
+		}
+		if (isPositiveTerminalStatus(belongingStatus)
+				|| (m_po != null && m_po.get_ColumnIndex("IsComplete") >= 0 && m_po.get_ValueAsBoolean("IsComplete"))) {
+			return Integer.valueOf(100);
+		}
+
+		String statusVal = belongingStatus.getStatusValue();
+		if ("IP".equalsIgnoreCase(statusVal)) {
+			return Integer.valueOf(50);
+		}
+		if ("PE".equalsIgnoreCase(statusVal) || "DR".equalsIgnoreCase(statusVal)) {
+			return Integer.valueOf(15);
+		}
+
+		if (kanbanBoard == null || kanbanBoard.getStatuses() == null || kanbanBoard.getStatuses().isEmpty()) {
+			return null;
+		}
+
+		List<MKanbanStatus> positiveStages = new ArrayList<>();
+		for (MKanbanStatus st : kanbanBoard.getStatuses()) {
+			if (st == null || isNegativeTerminalStatus(st) || isUtilityStatus(st)) {
+				continue;
+			}
+			positiveStages.add(st);
+		}
+		if (positiveStages.isEmpty()) {
+			return null;
+		}
+
+		int idx = -1;
+		for (int i = 0; i < positiveStages.size(); i++) {
+			if (positiveStages.get(i).getKDB_KanbanStatus_ID() == belongingStatus.getKDB_KanbanStatus_ID()) {
+				idx = i;
+				break;
+			}
+		}
+		if (idx < 0) {
+			return null;
+		}
+
+		int pct = Math.round(((idx + 1) * 100.0f) / positiveStages.size());
+		return Integer.valueOf(Math.max(5, Math.min(100, pct)));
+	}
+
+	private static boolean isNegativeTerminalStatus(MKanbanStatus status) {
+		if (status == null) {
+			return false;
+		}
+		String val = status.getStatusValue();
+		if ("DS".equalsIgnoreCase(val) || "CN".equalsIgnoreCase(val)
+				|| "VO".equalsIgnoreCase(val) || "RE".equalsIgnoreCase(val)) {
+			return true;
+		}
+		String name = normalizeStatusName(status);
+		return name.contains("perdid") || name.contains("descart")
+				|| name.contains("cancel") || name.contains("anulad")
+				|| name.contains("lost") || name.contains("reject") || name.contains("void");
+	}
+
+	private static boolean isPositiveTerminalStatus(MKanbanStatus status) {
+		if (status == null) {
+			return false;
+		}
+		String val = status.getStatusValue();
+		if ("CO".equalsIgnoreCase(val) || "CL".equalsIgnoreCase(val) || "CV".equalsIgnoreCase(val)) {
+			return true;
+		}
+		String name = normalizeStatusName(status);
+		return name.contains("ganad") || name.contains("convertid")
+				|| name.contains("complet") || name.contains("atendid")
+				|| name.contains("won") || name.contains("done") || name.contains("finish");
+	}
+
+	private static boolean isUtilityStatus(MKanbanStatus status) {
+		String name = normalizeStatusName(status);
+		return "selected".equals(name);
+	}
+
+	private static String normalizeStatusName(MKanbanStatus status) {
+		String label = status.getPrintableName();
+		if (Util.isEmpty(label)) {
+			label = status.getName();
+		}
+		return label != null ? label.trim().toLowerCase(Locale.ROOT) : "";
+	}
+
+	private static int clampPercent(BigDecimal value) {
+		if (value == null) {
+			return 0;
+		}
+		int rounded = value.setScale(0, RoundingMode.HALF_UP).intValue();
+		return Math.max(0, Math.min(100, rounded));
+	}
+
+	/**
+	 * Map a completion percentage {@code [0..100]} to its semantic CSS tier class name.
+	 *
+	 * @param percent percentage value
+	 * @return CSS class name ({@code kdb-prog-*})
+	 */
+	public static String resolveProgressTierClass(int percent) {
+		if (percent <= 0) {
+			return "kdb-prog-zero";
+		}
+		if (percent < 40) {
+			return "kdb-prog-low";
+		}
+		if (percent < 70) {
+			return "kdb-prog-mid";
+		}
+		if (percent < 100) {
+			return "kdb-prog-high";
+		}
+		return "kdb-prog-done";
+	}
 
 	/**
 	 * 	Parse text

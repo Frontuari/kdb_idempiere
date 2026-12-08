@@ -25,11 +25,15 @@
 
 package org.kanbanboard.webui.apps.form;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 
@@ -40,11 +44,9 @@ import org.adempiere.webui.apps.BusyDialog;
 import org.adempiere.webui.apps.ProcessModalDialog;
 import org.adempiere.webui.apps.WProcessCtl;
 import org.adempiere.webui.component.Button;
+import org.adempiere.webui.component.Combobox;
 import org.adempiere.webui.component.Grid;
 import org.adempiere.webui.component.Label;
-import org.adempiere.webui.component.ListItem;
-import org.adempiere.webui.component.Listbox;
-import org.adempiere.webui.component.ListboxFactory;
 import org.adempiere.webui.component.Menupopup;
 import org.adempiere.webui.component.Panel;
 import org.adempiere.webui.component.ProcessInfoDialog;
@@ -75,6 +77,7 @@ import org.compiere.util.KeyNamePair;
 import org.compiere.util.Msg;
 import org.compiere.util.Util;
 import org.kanbanboard.apps.form.KanbanBoard;
+import org.kanbanboard.apps.form.KanbanBoardPriorityController;
 import org.kanbanboard.apps.form.KanbanBoardProcessController;
 import org.kanbanboard.apps.form.ProcessUIElement;
 import org.kanbanboard.model.KanbanSwimlane;
@@ -82,7 +85,6 @@ import org.kanbanboard.model.MKanbanCard;
 import org.kanbanboard.model.MKanbanParameter;
 import org.kanbanboard.model.MKanbanStatus;
 import org.kanbanboard.model.MKanbanSwimlaneConfiguration;
-import org.zkoss.zhtml.Span;
 import org.zkoss.zk.ui.Component;
 import org.zkoss.zk.ui.HtmlBasedComponent;
 import org.zkoss.zk.ui.Page;
@@ -95,8 +97,10 @@ import org.zkoss.zul.Auxhead;
 import org.zkoss.zul.Auxheader;
 import org.zkoss.zul.Borderlayout;
 import org.zkoss.zul.Cell;
+import org.zkoss.zul.Center;
 import org.zkoss.zul.Column;
 import org.zkoss.zul.Columns;
+import org.zkoss.zul.Comboitem;
 import org.zkoss.zul.Div;
 import org.zkoss.zul.Hbox;
 import org.zkoss.zul.Hlayout;
@@ -107,8 +111,8 @@ import org.zkoss.zul.Messagebox;
 import org.zkoss.zul.North;
 import org.zkoss.zul.Popup;
 import org.zkoss.zul.Separator;
-import org.zkoss.zul.South;
 import org.zkoss.zul.Space;
+import org.zkoss.zul.Style;
 import org.zkoss.zul.Timer;
 import org.zkoss.zul.Vlayout;
 
@@ -121,8 +125,15 @@ import org.zkoss.zul.Vlayout;
 public class WKanbanBoard extends KanbanBoard implements IFormController, EventListener<Event>, ValueChangeListener {
 
 	private static final String KDB_PROCESS_MENUPOPUP = "KDB_ProcessMenu";
+	private static final String KDB_CARD_MENUPOPUP = "KDB_CardMenu";
 	private static final String KDB_REFRESH_BUTTON_ID = "refreshKdb";
 	private static final String KDB_SWIMLANE_ATTRIBUTE = "KDB_SwimlaneValue";
+	private static final String KDB_CARD_ZOOM_ACTION = "KDB_CardZoom";
+	private static final String KDB_STATUS_ID_ATTR = "KDB_Status_ID";
+	private static final String KANBAN_CSS_RESOURCE = "/org/kanbanboard/webui/css/kanbanboard.css";
+	private static final int DEFAULT_COLUMN_WIDTH_PX = 295;
+	private static final int DEFAULT_QUEUE_WIDTH_PX = 175;
+	private static volatile String cachedStylesheet;
 
 	protected final static String PROCESS_ID_KEY = "processId";
 
@@ -132,14 +143,16 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 
 	private Panel panel = new Panel();
 	private Label lProcess = new Label();
-	private Listbox kanbanListbox = ListboxFactory.newDropdownListbox();
-	private Listbox swimlaneListbox = null;
+	private Combobox kanbanListbox = new Combobox();
+	private Combobox swimlaneListbox = null;
 	private int kanbanBoardId = -1;
 	private Button bRefresh = new Button();
 	private Timer timer;
 	private Menupopup menupopup;
 	private Menupopup cardpopup;
-	private Hbox      northPanelHbox;
+	private Div       northToolbarDiv;
+	private Div       northLeftDiv;
+	private Div       northRightDiv;
 	
 	//Process Functionality
 	private Div boardButtonsDiv;
@@ -164,6 +177,7 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	private Grid kanbanPanel;
 	private Vlayout centerVLayout;
 	private int totalNumberOfColumns = 0;
+	private int renderedCardIndex = 0;
 
 	public WKanbanBoard() {
 		super();
@@ -190,44 +204,60 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		kForm.setMaximizable(true);
 		kForm.setWidth("100%");
 		kForm.setHeight("100%");
-		kForm.appendChild (mainLayout);
-		LayoutUtils.addSclass("kanban-board-form-content", mainLayout);  // ?? debe definirse en un css, se puede integrar css en el plugin?
-		kForm.setBorder("normal");
+		LayoutUtils.addSclass("kdb-board-root", kForm);
+		attachKanbanStylesheet();
+		kForm.appendChild(mainLayout);
+		LayoutUtils.addSclass("kanban-board-form-content kdb-main-layout", mainLayout);
+		kForm.setBorder("none");
 
-		//North Panel
+		//North Panel - Modern Control Bar
 		lProcess.setText(Msg.translate(Env.getCtx(), "Process"));
+		lProcess.setSclass("kdb-toolbar-label");
+
+		configureModernDropdown(kanbanListbox, "kdb-board-select", Msg.getCleanMsg(Env.getCtx(), "Select"));
+
 		if (ThemeManager.isUseFontIconForImage())
-			bRefresh.setIconSclass("z-icon-Refresh");
+			bRefresh.setIconSclass("z-icon-refresh");
 		else
 			bRefresh.setImage(ThemeManager.getThemeResource("images/Refresh16.png"));
 		bRefresh.setId(KDB_REFRESH_BUTTON_ID);
 		bRefresh.setTooltiptext(Msg.getMsg(Env.getCtx(), "Refresh"));
-		bRefresh.setHeight("70%");
+		bRefresh.setSclass("kdb-btn kdb-btn-refresh");
 		bRefresh.addEventListener(Events.ON_CLICK, this);
 
-		northPanelHbox = new Hbox();
-		northPanelHbox.setAlign("center");
-		northPanelHbox.appendChild(lProcess);
-		kanbanListbox.setHeight("70%");
-		northPanelHbox.appendChild(kanbanListbox);
-		northPanelHbox.appendChild(bRefresh);
+		northToolbarDiv = new Div();
+		northToolbarDiv.setSclass("kdb-toolbar");
+		northLeftDiv = new Div();
+		northLeftDiv.setSclass("kdb-toolbar-left");
+		northRightDiv = new Div();
+		northRightDiv.setSclass("kdb-toolbar-right");
+
+		northLeftDiv.appendChild(lProcess);
+		northLeftDiv.appendChild(kanbanListbox);
+		northLeftDiv.appendChild(bRefresh);
+
+		northToolbarDiv.appendChild(northLeftDiv);
+		northToolbarDiv.appendChild(northRightDiv);
+
 		panel.setHeight("100%");
-		northPanelHbox.setHeight("100%");
-		panel.appendChild(northPanelHbox);
+		panel.setSclass("kdb-toolbar-panel");
+		panel.appendChild(northToolbarDiv);
 
 		North north = new North();
-		north.setSize("5%");
-		LayoutUtils.addSclass("tab-editor-form-north-panel", north);
+		north.setSize("56px");
+		north.setBorder("none");
+		LayoutUtils.addSclass("tab-editor-form-north-panel kdb-north-panel", north);
 		mainLayout.appendChild(north);
 		north.appendChild(panel);
 
-
-		//CenterPanel
+		//Center Panel - Kanban Control Board Canvas
 		createKanbanBoardPanel();
 		centerVLayout = new Vlayout();
 		centerVLayout.setHeight("100%");
+		centerVLayout.setWidth("100%");
+		centerVLayout.setSpacing("0px");
+		centerVLayout.setSclass("kdb-canvas");
 		centerVLayout.appendChild(kanbanPanel);
-		centerVLayout.setStyle("overflow:auto");
 		
 		// Auto refresh in milliseconds
 		int refreshInterval = MSysConfig.getIntValue("KDB_KanbanBoard_RefreshInterval", 0,
@@ -243,14 +273,54 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			centerVLayout.appendChild(timer);
 		}
 
-		South south = new South();
-		LayoutUtils.addSclass("tab-editor-form-center-panel", south);
-		south.setSize("95%");
-		south.appendChild(centerVLayout);
+		Center center = new Center();
+		center.setBorder("none");
+		LayoutUtils.addSclass("tab-editor-form-center-panel kdb-center-panel", center);
+		center.appendChild(centerVLayout);
 
-		mainLayout.appendChild(south);
+		mainLayout.appendChild(center);
 	}	//	jbInit
 
+	private void attachKanbanStylesheet() {
+		String css = loadKanbanStylesheet();
+		if (!Util.isEmpty(css)) {
+			Style style = new Style();
+			style.setContent(css);
+			kForm.appendChild(style);
+		}
+	}
+
+	private static String loadKanbanStylesheet() {
+		String css = cachedStylesheet;
+		if (css != null) {
+			return css;
+		}
+		try (InputStream is = WKanbanBoard.class.getResourceAsStream(KANBAN_CSS_RESOURCE)) {
+			if (is == null) {
+				log.warning("Kanban CSS stylesheet resource not found: " + KANBAN_CSS_RESOURCE);
+				return "";
+			}
+			css = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+			cachedStylesheet = css;
+			return css;
+		} catch (IOException e) {
+			log.log(Level.WARNING, "Failed to load Kanban CSS stylesheet: " + KANBAN_CSS_RESOURCE, e);
+			return "";
+		}
+	}
+
+
+	private void configureModernDropdown(Combobox cb, String extraSclass, String placeholder) {
+		cb.setAutocomplete(true);
+		cb.setAutodrop(false);
+		cb.setInstantSelect(false);
+		cb.setSclass("kdb-combobox " + extraSclass);
+		if (!Util.isEmpty(placeholder)) {
+			cb.setPlaceholder(placeholder);
+		}
+		cb.setWidgetListener("onClick",
+				"if (evt.domTarget == this.$n('real')) { if (this.isOpen()) this.close(); else this.open(); }");
+	}
 
 	/**
 	 *  Initialize List of existing processes
@@ -267,10 +337,23 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			}
 		}
 		for (KeyNamePair process : getProcessList()) {
-			kanbanListbox.addItem(process);
+			if (process == null) {
+				continue;
+			}
+			boolean isBlankOption = process.getKey() <= 0 && Util.isEmpty(process.getName());
+			Comboitem item = kanbanListbox.appendItem(isBlankOption ? "—" : process.getName());
+			item.setValue(process);
+			if (isBlankOption) {
+				item.setSclass("kdb-comboitem kdb-comboitem-placeholder");
+			} else {
+				item.setSclass("kdb-comboitem");
+				if (ThemeManager.isUseFontIconForImage()) {
+					item.setIconSclass("z-icon-columns");
+				}
+			}
 			if (preferredBoardId != null && process.getKey() == preferredBoardId.intValue()) {
 				kanbanBoardId = preferredBoardId.intValue();
-				kanbanListbox.setSelectedKeyNamePair(process);
+				kanbanListbox.setSelectedItem(item);
 			}
 		}
 
@@ -286,7 +369,8 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			return;
 		
 		if (boardParamsDiv != null) {
-			northPanelHbox.removeChild(boardParamsDiv);
+			if (boardParamsDiv.getParent() != null)
+				boardParamsDiv.detach();
 			boardParamsDiv = null;
 		}
 		
@@ -300,20 +384,23 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			
 			fillParameterEditors();
 			boardParamsDiv = new Div();
-			boardParamsDiv.setHeight("100%");
-			boardParamsDiv.setStyle("padding-left: 5px; display: table-cell; vertical-align: middle;");
+			boardParamsDiv.setSclass("kdb-toolbar-group");
 			if (m_sEditors.size() > 1 && MSysConfig.getBooleanValue("KDB_GROUP_PARAMETERS", true, Env.getAD_Client_ID(Env.getCtx()))) {
-				bFilter.setLabel(Msg.getMsg(Env.getCtx(), "KDB_QuickFilter"));
+				int activeFilterCount = countActiveParameters();
+				String filterLabel = Msg.getMsg(Env.getCtx(), "KDB_QuickFilter");
+				if (activeFilterCount > 0) {
+					filterLabel = filterLabel + " (" + activeFilterCount + ")";
+				}
+				bFilter.setLabel(filterLabel);
 				if (ThemeManager.isUseFontIconForImage())
-					bFilter.setIconSclass("z-icon-MoveDown");
+					bFilter.setIconSclass("z-icon-filter");
 				else
 					bFilter.setImage(ThemeManager.getThemeResource("images/MoveDown16.png"));
-				bFilter.setDir("reverse");
+				bFilter.setSclass("kdb-btn kdb-btn-filter" + (activeFilterCount > 0 ? " kdb-btn-filter-active" : ""));
 				bFilter.setTooltiptext(Msg.getMsg(Env.getCtx(), "filter.by"));
 				filterPopup = getParamPopup();
 				kForm.appendChild(filterPopup);
 				boardParamsDiv.appendChild(bFilter);
-				bFilter.setHeight("70%");
 				bFilter.addEventListener(Events.ON_CLICK, e -> {
 					filterPopup.open(bFilter, "after_start");
 				});
@@ -322,7 +409,7 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		        	WEditor editor = m_sEditors.get(i);
 		        	boardParamsDiv.appendChild(new Separator("vertical"));
 		        	boardParamsDiv.appendChild(editor.getLabel());
-		        	editor.getLabel().setStyle("padding-right:3px;");
+		        	editor.getLabel().setSclass("kdb-toolbar-label");
 		            if (m_sEditorsTo.get(i) != null) {
 		            	boardParamsDiv.appendChild(editor.getComponent());
 		            	boardParamsDiv.appendChild(new Label(" - "));
@@ -334,8 +421,18 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 				boardParamsDiv.appendChild(new Separator("vertical"));
 			}
 
-			northPanelHbox.appendChild(boardParamsDiv);
+			northLeftDiv.appendChild(boardParamsDiv);
 		}
+	}
+
+	private int countActiveParameters() {
+		int count = 0;
+		for (MKanbanParameter param : getBoardParameters()) {
+			if (param != null && (param.getValue() != null || param.getValueTo() != null)) {
+				count++;
+			}
+		}
+		return count;
 	}
 	
 	private void fillParameterEditors() {
@@ -396,15 +493,26 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
         	}
         };
 
+        popup.setSclass("kdb-filter-popup");
+
 		Vlayout vbox = new Vlayout();
+		vbox.setSpacing("6px");
+
+		Div header = new Div();
+		header.setSclass("kdb-filter-popup-header");
+		Label headerLabel = new Label(Msg.getMsg(Env.getCtx(), "KDB_QuickFilter"));
+		header.appendChild(headerLabel);
+		vbox.appendChild(header);
+
         Hlayout row;
         for (int i = 0; i < m_sEditors.size(); i++) {
         	WEditor editor = m_sEditors.get(i);
         	row = new Hlayout();
+        	row.setSclass("kdb-filter-row");
             row.appendChild(editor.getLabel());
 			row.setHflex("2");
 			editor.getLabel().setHflex("1");
-			editor.getLabel().setStyle("text-align: right;");
+			editor.getLabel().setSclass("kdb-filter-label");
             if (m_sEditorsTo.get(i) != null) {
             	Hbox toParams = new Hbox();
             	toParams.appendChild(editor.getComponent());
@@ -440,16 +548,17 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		}
 		
 		if (boardButtonsDiv != null) {
-			northPanelHbox.removeChild(boardButtonsDiv);
+			if (boardButtonsDiv.getParent() != null)
+				boardButtonsDiv.detach();
 			boardButtonsDiv = null;
 		}
 
 		if (kanbanHasProcesses()) {
 			resetAndPopulateArrays();
-			setStatusProcessMenupopup();
-			setCardMenupopup();
 			setBoardProcess();
 		}
+		setStatusProcessMenupopup();
+		setCardMenupopup();
 	}
 
 	/**
@@ -466,13 +575,14 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		m_sEditors.clear();
 		m_sEditorsTo.clear();
 		kanbanPanel = new Grid();
+		kanbanPanel.setSclass("kdb-grid");
 
 		if (kanbanBoardId != -1) {
 
 			setKanbanBoard(kanbanBoardId);
 			kanbanPanel.makeNoStrip();
 			kanbanPanel.setVflex(true);
-			kanbanPanel.setSizedByContent(true);
+			kanbanPanel.setSizedByContent(false);
 			kanbanPanel.setSpan("true");
 			initParameters();
 			initKanbanProcess();
@@ -481,100 +591,132 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			totalNumberOfColumns = getNumberOfStatuses();
 
 			if (totalNumberOfColumns > 0) {
-				// set size in percentage per column leaving a MARGIN on right
 				Columns columns = new Columns();
-				if (menupopup == null)
+				boolean hasStatusProcesses = kanbanHasStatusProcess();
+				if (!hasStatusProcesses)
 					columns.setMenupopup(getBoardMenupopup());
 
-				int equalWidth = 100 ;
 				int stdColumnWidth = getStdColumnWidth();
+				boolean hasSummarySql = getSummarySql() != null;
 				Auxhead auxhead = new Auxhead();
+				auxhead.setSclass("kdb-auxhead");
 
 				//Create columns based on the states of the kanban board
 				Column  column;
 				Auxheader auxheader;
+				int statusIdx = 0;
 				for (MKanbanStatus status : getStatuses()) {
 					if (status.hasQueue()) {
 						column = new Column();
 						if (stdColumnWidth == 0)
-							column.setWidth(equalWidth/2 + "%");
+							column.setWidth(DEFAULT_QUEUE_WIDTH_PX + "px");
 						else
-							column.setWidth(stdColumnWidth/2 + "px");
-						column.setAlign("right");
+							column.setWidth(Math.max(stdColumnWidth / 2, 120) + "px");
+						column.setAlign("left");
 						column.setVflex("min");
 						String statusLabel = status.getPrintableName();
 						String queuePrefix = !Util.isEmpty(statusLabel) ? statusLabel.substring(0, 1) : "";
-						column.setLabel(queuePrefix + " Queue");
-						column.setStyle("background-color: yellow;");
+						column.setSclass("kdb-col-header kdb-col-queue");
+						appendColumnHeaderContent(column, queuePrefix + " Queue", status.getQueuedRecords().size(), false);
 						columns.appendChild(column);
-						if (status.getKanbanBoard().getKDB_SummarySQL() != null) {
+						if (hasSummarySql) {
 							auxheader = new Auxheader();
+							auxheader.setSclass("kdb-auxheader kdb-auxheader-empty");
 							auxhead.appendChild(auxheader);
 						}
 						totalNumberOfColumns++;
 					}
 					column = new Column();
 					column.setId(Integer.toString(status.get_ID()));
-					if (menupopup != null) {
+					if (hasStatusProcesses && menupopup != null) {
 						column.setPopup(getBoardMenupopup());
 					}
 					
 					if (stdColumnWidth == 0)
-						column.setWidth(equalWidth + "%");
+						column.setWidth(DEFAULT_COLUMN_WIDTH_PX + "px");
 					else
 						column.setWidth(stdColumnWidth + "px");
 					
-					column.setAlign("center");
-					columns.appendChild(column);
-					if (status.getTotalCards() != 0)
-						column.setLabel(status.getPrintableName()+"("+status.getTotalCards()+")");
-					else
-						column.setLabel(status.getPrintableName());
+					column.setAlign("left");
+					StringBuilder colSclass = new StringBuilder("kdb-col-header kdb-col-accent-").append(statusIdx % 7);
 					if (status.isExceed())
-						column.setStyle("background-color: red;");
-					if (getSummarySql() != null) {
-						column.setStyle("background-color: #d9e3ec");
+						colSclass.append(" kdb-col-exceed");
+					column.setSclass(colSclass.toString());
+					appendColumnHeaderContent(column, status.getPrintableName(), status.getTotalCards(), status.isExceed());
+					columns.appendChild(column);
+
+					if (hasSummarySql) {
 						auxheader = new Auxheader();
-						if (status.getTotalCards()!= 0) {
-							String statusSummary = status.getSummary();
-							if (statusSummary != null) {
-								auxheader.setLabel(statusSummary);
-								auxheader.setTooltiptext(statusSummary);							
-							}							
+						String statusSummary = status.getTotalCards() != 0 ? status.getSummary() : null;
+						if (!Util.isEmpty(statusSummary)) {
+							auxheader.setLabel(statusSummary);
+							auxheader.setTooltiptext(statusSummary);
+							auxheader.setSclass("kdb-auxheader kdb-auxheader-has-data");
+						} else {
+							auxheader.setSclass("kdb-auxheader kdb-auxheader-empty");
 						}
 						auxhead.appendChild(auxheader);
 					}
+					statusIdx++;
 				}
 				columns.setSizable(true);
 				createRows();	
 				kanbanPanel.appendChild(columns);
-				kanbanPanel.appendChild(auxhead);
+				if (hasSummarySql) {
+					kanbanPanel.appendChild(auxhead);
+				}
 			} else {
 				Messagebox.show(Msg.getMsg(Env.getCtx(), "KDB_NoStatuses"));
 			}
 		}
 	}//createKanbanBoardPanel
+
+	private void appendColumnHeaderContent(Column column, String title, int cardCount, boolean exceed) {
+		String safeTitle = title != null ? title : "";
+		column.setTooltiptext(cardCount > 0 ? safeTitle + " (" + cardCount + ")" : safeTitle);
+
+		Div wrap = new Div();
+		wrap.setSclass("kdb-col-title-wrap");
+
+		Label titleLabel = new Label(safeTitle);
+		titleLabel.setSclass("kdb-col-title");
+		wrap.appendChild(titleLabel);
+
+		Label countBadge = new Label(Integer.toString(cardCount));
+		countBadge.setSclass("kdb-col-badge" + (cardCount > 0 && !exceed ? " kdb-col-badge-active" : ""));
+		wrap.appendChild(countBadge);
+
+		column.appendChild(wrap);
+	}
 	
 	private void initSwimlanes() {
 		if (currentboardUsesSwimlane()) {
-			swimlaneListbox = ListboxFactory.newDropdownListbox();
+			swimlaneListbox = new Combobox();
+			configureModernDropdown(swimlaneListbox, "kdb-swimlane-select", Msg.getCleanMsg(Env.getCtx(), "None"));
 			
-			swimlaneListbox.appendItem("", -1);
+			Comboitem noneItem = swimlaneListbox.appendItem("—");
+			noneItem.setValue(-1);
+			noneItem.setSclass("kdb-comboitem kdb-comboitem-placeholder");
+
 			for (MKanbanSwimlaneConfiguration swimlane : getSwimlaneConfigurationRecords()) {
-				ListItem item = swimlaneListbox.appendItem(swimlane.getName(), swimlane.getValue());
+				Comboitem item = swimlaneListbox.appendItem(swimlane.getName());
+				item.setValue(swimlane.getValue());
+				item.setSclass("kdb-comboitem");
+				if (ThemeManager.isUseFontIconForImage()) {
+					item.setIconSclass("z-icon-bars");
+				}
 				if (swimlane.equals(getActiveSwimlane()))
 					swimlaneListbox.setSelectedItem(item);
 			}
 			swimlaneListbox.addEventListener(Events.ON_SELECT, this);
 			
-			Span swimlaneDiv = new Span();
-			swimlaneDiv.setStyle("position: absolute; right: 0;top: 50%;transform: translate(0, -50%);");
+			Div swimlaneDiv = new Div();
+			swimlaneDiv.setSclass("kdb-toolbar-group");
 			Label label = new Label(Msg.getCleanMsg(Env.getCtx(), "GroupedBy"));
-			label.setStyle("padding:3px;");
+			label.setSclass("kdb-toolbar-label");
 			swimlaneDiv.appendChild(label);
-			swimlaneListbox.setHeight("70%");
 			swimlaneDiv.appendChild(swimlaneListbox);
-			northPanelHbox.appendChild(swimlaneDiv);
+			northRightDiv.appendChild(swimlaneDiv);
 		}
 	}
 
@@ -582,6 +724,7 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		mapCellColumn.clear();
 		mapEmptyCellField.clear();
 		mapEmptyCellSwimlane.clear();
+		renderedCardIndex = 0;
 		Rows rows = kanbanPanel.newRows();
 		resetStatusProperties();
 		if (paintSwimlanes()) {
@@ -635,8 +778,11 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	
 	private Row createSwimlaneRow(KanbanSwimlane swimlane) {
 		Row row = new Row();
+		row.setSclass("kdb-swimlane-row");
 		createSwinlane(row, swimlane.getComponentLabel(), swimlane.getSummary());
-		row.setStyle(getSwimlaneCSS());
+		if (getActiveSwimlane() != null && !Util.isEmpty(getActiveSwimlane().getInlineStyle())) {
+			row.setStyle(getActiveSwimlane().getInlineStyle() + "; cursor: pointer;");
+		}
 		swimlane.setPrinted(true);
 		setCollapsibleProperties(row, swimlane.getValue());
 		return row;
@@ -714,7 +860,8 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	
 	private void createSwinlane(Row row, String label, String summary) {
 		Cell cell = new Cell();
-		Label swimlaneLabel = new Label(label+" ");
+		Label swimlaneLabel = new Label(label + " ");
+		swimlaneLabel.setSclass("kdb-swimlane-label");
 		cell.setParent(row);
 		cell.appendChild(swimlaneLabel);
 		if (!Util.isEmpty(summary)) {
@@ -761,152 +908,322 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		cell.addEventListener(Events.ON_CLICK, this);
 		cell.addEventListener(Events.ON_DOUBLE_CLICK, this);
 		cell.addEventListener(Events.ON_RIGHT_CLICK, this);
-		cell.setStyle(getCellCSSStyle(card));
-		cell.setContext(cardpopup);
+		cell.setSclass("kdb-card-cell");
+		if (cardpopup != null && !cardpopup.getChildren().isEmpty()) {
+			cell.setContext(cardpopup);
+		}
 		mapCellColumn.put(cell, card);
 	}
 
 	private Vlayout createCell(MKanbanCard card) {
-		Vlayout div = new Vlayout();		
+		int cardIdx = renderedCardIndex++;
+		int cardDelayMs = Math.min(cardIdx * 32, 384);
+		int barDelayMs = cardDelayMs + 120;
+
+		Vlayout div = new Vlayout();
+		div.setSpacing("0px");
+
+		StringBuilder sclass = new StringBuilder("kdb-card kdb-card-animate");
+		if (card.isQueued())
+			sclass.append(" kdb-card-queued");
+		if (isReadOnly())
+			sclass.append(" kdb-card-readonly");
+		div.setSclass(sclass.toString());
+
 		StringBuilder divStyle = new StringBuilder();
-		
-		divStyle.append("text-align: left; ");
-		
-		if (!card.isQueued())
-			divStyle.append("cursor:hand; cursor:pointer; ");
+		divStyle.append("--kdb-delay:").append(cardDelayMs).append("ms;");
 
 		if (getStdCardheight() != 0) {
 			div.setHeight(getStdCardheight() + "px");
-			divStyle.append("overflow:auto");
+			divStyle.append("overflow-y:auto;");
 		}
-		
+
 		if (!Util.isEmpty(card.getCardColor())) {
-			divStyle.append("margin-left: 15%;");
+			divStyle.append("border-left:4px solid ").append(card.getCardColor().trim()).append(";");
 		}
-		
+
 		div.setStyle(divStyle.toString());
-		
+
+		String cardText = card.getKanbanCardText();
+		Integer completionPct = card.getCompletionPercentage(cardText);
+		if (completionPct != null) {
+			String stageName = card.getBelongingStatus() != null ? card.getBelongingStatus().getPrintableName() : "";
+			div.appendChild(buildProgressBar(completionPct.intValue(), barDelayMs, stageName));
+		}
+
+		Div content = new Div();
+		content.setSclass("kdb-card-body");
+		if (!Util.isEmpty(card.getTextColor())) {
+			content.setStyle("color:" + card.getTextColor() + ";");
+		}
+
 		if (isHTML()) {
-			String htmlText = card.getKanbanCardText();
-
-			Div content = new Div();
-	    	div.appendChild(content);
-	    	if (!Util.isEmpty(card.getTextColor()))
-	    		content.setStyle("color:" + card.getTextColor());
-	    	Html htmlCard = new Html();
-	        content.appendChild(htmlCard);
-	        htmlCard.setContent(htmlText);
-	        
+			Html htmlCard = new Html();
+			htmlCard.setContent(cardText != null ? cardText : "");
+			content.appendChild(htmlCard);
 		} else {
-			String[] tokens = card.getKanbanCardText().split(System.getProperty("line.separator"));
-
+			String[] tokens = cardText != null ? cardText.split("\\r?\\n") : new String[0];
+			boolean firstLine = true;
 			for (String token : tokens) {
 				Label label = new Label(token);
+				if (firstLine && !Util.isEmpty(token)) {
+					label.setSclass("kdb-card-line-title");
+					firstLine = false;
+				} else {
+					label.setSclass("kdb-card-line");
+				}
 				if (!Util.isEmpty(card.getTextColor()))
-					label.setStyle("color:" + card.getTextColor());
-				div.appendChild(label);
+					label.setStyle("color:" + card.getTextColor() + ";");
+				content.appendChild(label);
 			}
 		}
+		div.appendChild(content);
 
 		div.setTooltiptext(card.getTooltiptext());
 		return div;
 	}//CreateCell
 
+	private Div buildProgressBar(int percent, int barDelayMs, String stageName) {
+		Div header = new Div();
+		header.setSclass("kdb-progress-header " + MKanbanCard.resolveProgressTierClass(percent));
+		String tooltip = !Util.isEmpty(stageName) ? stageName + " (" + percent + "%)" : percent + "%";
+		header.setTooltiptext(tooltip);
+
+		Div track = new Div();
+		track.setSclass("kdb-progress-track");
+
+		Div fill = new Div();
+		fill.setSclass("kdb-progress-fill");
+		fill.setStyle("width:" + percent + "%;--kdb-bar-delay:" + barDelayMs + "ms;");
+		track.appendChild(fill);
+
+		Label badge = new Label(percent + "%");
+		badge.setSclass("kdb-progress-badge");
+
+		header.appendChild(track);
+		header.appendChild(badge);
+		return header;
+	}
+
 	private void setQueuedCellProps(Cell cell, MKanbanCard card) {
 		cell.addEventListener(Events.ON_DOUBLE_CLICK, this);
-		cell.setStyle(getCellCSSStyle(card));
+		cell.setSclass("kdb-card-cell kdb-card-cell-queued");
 		mapCellColumn.put(cell, card);
 	}
 
 	private void setOnlyReadCellProps(Cell cell, MKanbanCard card) {
 		cell.addEventListener(Events.ON_CLICK, this);
 		cell.addEventListener(Events.ON_DOUBLE_CLICK, this);
-		cell.setStyle(getCellCSSStyle(card));
+		cell.addEventListener(Events.ON_RIGHT_CLICK, this);
+		cell.setSclass("kdb-card-cell kdb-card-cell-readonly");
+		if (cardpopup != null && !cardpopup.getChildren().isEmpty()) {
+			cell.setContext(cardpopup);
+		}
 		mapCellColumn.put(cell, card);
 	}
-
 
 	private void setEmptyCellProps(Cell lastCell, MKanbanStatus status) {
 		lastCell.setDroppable("true");
 		lastCell.addEventListener(Events.ON_DROP, this);
+		lastCell.setSclass("kdb-empty-cell");
 		mapEmptyCellField.put(lastCell, status);
 	}
 	
 	/**
-	 * Set Process Menupopup if there are status scope processes
+	 * Set Process Menupopup for status scope processes and column visibility toggles
 	 */
 	private void setStatusProcessMenupopup() {
-		
-		if (kanbanHasStatusProcess()) {
-			menupopup = new Menupopup();
-			menupopup.setId(KDB_PROCESS_MENUPOPUP+windowNo);
-			menupopup.addEventListener(Events.ON_OPEN, this);
-			Menuitem menuitem;
-			
-			//Add the processes
+		List<MKanbanStatus> boardStatuses = getStatuses();
+		boolean hasStatusProcs = kanbanHasStatusProcess();
+		if (!hasStatusProcs && (boardStatuses == null || boardStatuses.isEmpty())) {
+			return;
+		}
+
+		menupopup = new Menupopup();
+		menupopup.setId(KDB_PROCESS_MENUPOPUP + windowNo);
+		menupopup.setSclass("kdb-menupopup kdb-status-menupopup");
+		menupopup.addEventListener(Events.ON_OPEN, this);
+		Menuitem menuitem;
+
+		if (hasStatusProcs) {
+			menupopup.appendChild(createMenuHeaderItem(Msg.translate(Env.getCtx(), "Process"), "z-icon-bolt"));
+
+			//Add the status processes
 			for (ProcessUIElement element : getStatusProcessElements()) {
 				menuitem = new Menuitem();
-				menuitem.setId(Integer.toString(element.getElementID()));
+				menuitem.setId("kdbStatusProc_" + windowNo + "_" + element.getElementID());
 				menuitem.setLabel(element.getName());
 				if (ThemeManager.isUseFontIconForImage())
-					menuitem.setIconSclass("z-icon-Process");
+					menuitem.setIconSclass(resolveProcessIconSclass(element.getName(), element.getAD_Process_ID()));
 				else
 					menuitem.setImage(ThemeManager.getThemeResource("images/Process16.png"));
+				String accentSclass = resolveProcessItemSclass(element.getName(), element.getAD_Process_ID());
+				if (!Util.isEmpty(accentSclass))
+					menuitem.setSclass(accentSclass);
 				menuitem.setAttribute(PROCESS_ID_KEY, Integer.valueOf(element.getAD_Process_ID()));
 				menuitem.setAttribute(PROCESS_TYPE, STATUS_PROCESS);
 				menuitem.addEventListener(Events.ON_CLICK, this);
 				menupopup.appendChild(menuitem);
 			}
-			
-			Menuseparator ms = new Menuseparator();
-			menupopup.appendChild(ms);
-			
+
+			menupopup.appendChild(new Menuseparator());
+		}
+
+		if (boardStatuses != null && !boardStatuses.isEmpty()) {
+			menupopup.appendChild(createMenuHeaderItem(Msg.translate(Env.getCtx(), "Column"), "z-icon-columns"));
+
 			//Reproduce behavior of "auto" for customized menupopup
-			for (MKanbanStatus status : getStatuses()) {
+			for (MKanbanStatus status : boardStatuses) {
 				menuitem = new Menuitem();
-				menuitem.setId(Integer.toString(status.get_ID()));
+				menuitem.setId("kdbColToggle_" + windowNo + "_" + status.get_ID());
+				menuitem.setAttribute(KDB_STATUS_ID_ATTR, Integer.toString(status.get_ID()));
 				menuitem.setLabel(status.getPrintableName());
 				menuitem.setChecked(true);
 				menuitem.setCheckmark(true);
 				menuitem.setAutocheck(true);
 				menuitem.addEventListener(Events.ON_CLICK, this);
-				
+
 				menupopup.appendChild(menuitem);
 			}
-			
-			kForm.appendChild(menupopup);
 		}
+
+		kForm.appendChild(menupopup);
 	} //setStatusProcessMenupopup
 	
 	/**
-	 * Set Card Menupopup if there are card scope processes
+	 * Set Card Menupopup for anchored card processes and quick record actions
 	 */
 	private void setCardMenupopup() {
-		
 		cardpopup = new Menupopup();
-		
-		if (kanbanHasCardProcess()) {
-			
-			cardpopup.setId("cardMenu");
-			Menuitem menuitem;
+		cardpopup.setId(KDB_CARD_MENUPOPUP + windowNo);
+		cardpopup.setSclass("kdb-menupopup kdb-card-menupopup");
+		cardpopup.addEventListener(Events.ON_OPEN, this);
 
-			//Add the processes
+		if (!isReadOnly() && kanbanHasCardProcess()) {
+			List<ProcessUIElement> actionElements = new ArrayList<ProcessUIElement>();
+			List<ProcessUIElement> priorityElements = new ArrayList<ProcessUIElement>();
+
 			for (ProcessUIElement element : getCardProcessElements()) {
-				menuitem = new Menuitem();
-				menuitem.setId(Integer.toString(element.getElementID()));
-				menuitem.setLabel(element.getName());
-				if (ThemeManager.isUseFontIconForImage())
-					menuitem.setIconSclass("z-icon-Process");
-				else
-					menuitem.setImage(ThemeManager.getThemeResource("images/Process16.png"));
-				menuitem.setAttribute(PROCESS_ID_KEY, Integer.valueOf(element.getAD_Process_ID()));
-				menuitem.setAttribute(PROCESS_TYPE, CARD_PROCESS);
-				menuitem.addEventListener(Events.ON_CLICK, this);
-				cardpopup.appendChild(menuitem);
+				if (isMoveCardProcess(element.getAD_Process_ID())) {
+					if (isPriorityColumn()) {
+						priorityElements.add(element);
+					}
+				} else {
+					actionElements.add(element);
+				}
+			}
+
+			if (!actionElements.isEmpty()) {
+				cardpopup.appendChild(createMenuHeaderItem(Msg.translate(Env.getCtx(), "Process"), "z-icon-bolt"));
+				for (ProcessUIElement element : actionElements) {
+					cardpopup.appendChild(createCardProcessMenuitem(element));
+				}
+			}
+
+			if (!priorityElements.isEmpty()) {
+				if (!actionElements.isEmpty()) {
+					cardpopup.appendChild(new Menuseparator());
+				}
+				for (ProcessUIElement element : priorityElements) {
+					cardpopup.appendChild(createCardProcessMenuitem(element));
+				}
 			}
 		}
+
+		if (!cardpopup.getChildren().isEmpty()) {
+			cardpopup.appendChild(new Menuseparator());
+		}
+
+		Menuitem zoomItem = new Menuitem();
+		zoomItem.setId("kdbCardZoom_" + windowNo);
+		zoomItem.setLabel(Msg.getCleanMsg(Env.getCtx(), "Zoom"));
+		zoomItem.setAttribute(KDB_CARD_ZOOM_ACTION, Boolean.TRUE);
+		zoomItem.setSclass("kdb-menuitem-zoom");
+		if (ThemeManager.isUseFontIconForImage())
+			zoomItem.setIconSclass("z-icon-external-link");
+		else
+			zoomItem.setImage(ThemeManager.getThemeResource("images/Zoom16.png"));
+		zoomItem.addEventListener(Events.ON_CLICK, this);
+		cardpopup.appendChild(zoomItem);
+
 		kForm.appendChild(cardpopup);
 	}//setCardMenupopup
+
+	private Menuitem createMenuHeaderItem(String title, String iconSclass) {
+		Menuitem header = new Menuitem();
+		header.setLabel(title);
+		header.setDisabled(true);
+		header.setSclass("kdb-menu-header");
+		if (ThemeManager.isUseFontIconForImage() && !Util.isEmpty(iconSclass)) {
+			header.setIconSclass(iconSclass);
+		}
+		return header;
+	}
+
+	private Menuitem createCardProcessMenuitem(ProcessUIElement element) {
+		Menuitem menuitem = new Menuitem();
+		menuitem.setId("kdbCardProc_" + windowNo + "_" + element.getElementID());
+		menuitem.setLabel(element.getName());
+		if (ThemeManager.isUseFontIconForImage())
+			menuitem.setIconSclass(resolveProcessIconSclass(element.getName(), element.getAD_Process_ID()));
+		else
+			menuitem.setImage(ThemeManager.getThemeResource("images/Process16.png"));
+		String accentSclass = resolveProcessItemSclass(element.getName(), element.getAD_Process_ID());
+		if (!Util.isEmpty(accentSclass))
+			menuitem.setSclass(accentSclass);
+		menuitem.setAttribute(PROCESS_ID_KEY, Integer.valueOf(element.getAD_Process_ID()));
+		menuitem.setAttribute(PROCESS_TYPE, CARD_PROCESS);
+		menuitem.addEventListener(Events.ON_CLICK, this);
+		return menuitem;
+	}
+
+	private String resolveProcessIconSclass(String processName, int processId) {
+		if (processId == KanbanBoardPriorityController.MOVE_TOP_ID)
+			return "z-icon-angle-double-up";
+		if (processId == KanbanBoardPriorityController.MOVE_UP_ID)
+			return "z-icon-angle-up";
+		if (processId == KanbanBoardPriorityController.MOVE_DOWN_ID)
+			return "z-icon-angle-down";
+		if (processId == KanbanBoardPriorityController.MOVE_BOTTOM_ID)
+			return "z-icon-angle-double-down";
+		if (processId == KanbanBoardProcessController.COMPLETE_ALL_ID)
+			return "z-icon-check-circle";
+
+		String lower = processName != null ? processName.toLowerCase(Locale.ROOT) : "";
+		if (lower.contains("perdid") || lower.contains("lost") || lower.contains("descart")
+				|| lower.contains("anular") || lower.contains("cancel") || lower.contains("rechaz"))
+			return "z-icon-times-circle";
+		if (lower.contains("orden") || lower.contains("order") || lower.contains("ganar")
+				|| lower.contains("won") || lower.contains("complet") || lower.contains("aprob"))
+			return "z-icon-check-circle";
+		if (lower.contains("cotiz") || lower.contains("quot"))
+			return "z-icon-file-text";
+		if (lower.contains("oportun") || lower.contains("opportun"))
+			return "z-icon-line-chart";
+		if (lower.contains("tercero") || lower.contains("cliente") || lower.contains("bpartner")
+				|| lower.contains("convert"))
+			return "z-icon-user-plus";
+		return "z-icon-cogs";
+	}
+
+	private String resolveProcessItemSclass(String processName, int processId) {
+		if (processId == KanbanBoardProcessController.COMPLETE_ALL_ID)
+			return "kdb-menuitem-success";
+		if (isMoveCardProcess(processId))
+			return "kdb-menuitem-zoom";
+
+		String lower = processName != null ? processName.toLowerCase(Locale.ROOT) : "";
+		if (lower.contains("perdid") || lower.contains("lost") || lower.contains("descart")
+				|| lower.contains("anular") || lower.contains("cancel") || lower.contains("rechaz"))
+			return "kdb-menuitem-danger";
+		if (lower.contains("orden") || lower.contains("order") || lower.contains("ganar")
+				|| lower.contains("won") || lower.contains("complet") || lower.contains("aprob"))
+			return "kdb-menuitem-success";
+		if (lower.contains("cotiz") || lower.contains("quot") || lower.contains("oportun")
+				|| lower.contains("opportun") || lower.contains("tercero") || lower.contains("cliente"))
+			return "kdb-menuitem-info";
+		return "";
+	}
 	
 	/**
 	 * Set Process Buttons if there are board scope processes
@@ -915,21 +1232,22 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 
 		if (kanbanHasBoardProcess()) {
 			boardButtonsDiv = new Div();
-			boardButtonsDiv.setHeight("100%");
-			boardButtonsDiv.setStyle("display: table-cell; vertical-align: middle;");
+			boardButtonsDiv.setSclass("kdb-toolbar-group");
 			Button b;
 			for (ProcessUIElement element : getBoardProcessElements()) {
 				b = new Button();
-				b.setId(Integer.toString(element.getElementID()));
+				b.setId("kdbBoardProc_" + windowNo + "_" + element.getElementID());
 				b.setImage(null);
 				b.setLabel(element.getName());
+				b.setSclass("kdb-btn kdb-btn-process");
+				if (ThemeManager.isUseFontIconForImage())
+					b.setIconSclass("z-icon-cogs");
 				b.setAttribute(PROCESS_ID_KEY, Integer.valueOf(element.getAD_Process_ID()));
 				b.setAttribute(PROCESS_TYPE, BOARD_PROCESS);
 				b.addEventListener(Events.ON_CLICK, this);
-				b.setHeight("70%");
 				boardButtonsDiv.appendChild(b);
 			}
-			northPanelHbox.appendChild(boardButtonsDiv);
+			northLeftDiv.appendChild(boardButtonsDiv);
 		}
 	}//setBoardProcess
 	
@@ -961,9 +1279,11 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			}
 		} else if (isDoubleClickOnCard(e)) {
 			MKanbanCard card = mapCellColumn.get(e.getTarget());
-			int recordId = card.getRecordID();
-			int AD_Table_ID = getAd_Table_id();
-			zoom(recordId,AD_Table_ID);
+			if (card != null) {
+				int recordId = card.getRecordID();
+				int AD_Table_ID = getAd_Table_id();
+				zoom(recordId, AD_Table_ID);
+			}
 		} else if (e instanceof DropEvent) {
 			DropEvent me = (DropEvent) e;
 			Cell startItem = null;
@@ -1026,7 +1346,14 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 			}
 		} else if (isClickOnMenuItem(e)) {
 			Menuitem selectedItem = (Menuitem) e.getTarget();
-			if (selectedItem.isCheckmark()) { 			//Reproduce behavior of "auto" for customized menupopup
+			if (selectedItem.isDisabled()) {
+				return;
+			}
+			if (Boolean.TRUE.equals(selectedItem.getAttribute(KDB_CARD_ZOOM_ACTION))) {
+				if (rightClickedCard > 0) {
+					zoom(rightClickedCard, getAd_Table_id());
+				}
+			} else if (selectedItem.isCheckmark()) { 			//Reproduce behavior of "auto" for customized menupopup
 				changeColumnVisibility(selectedItem);
 			} else {
 				runMenuItemProcess(selectedItem, e);
@@ -1036,16 +1363,24 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 		} else if (isRightClickOnCard(e)) {
 			//Sets the record ID of the selected card to use in the associated process
 			MKanbanCard card = mapCellColumn.get(e.getTarget());
-			rightClickedCard = card.getRecordID();
+			if (card != null) {
+				rightClickedCard = card.getRecordID();
+			}
 		} else if (Events.ON_OPEN.equals(e.getName()) && (e.getTarget() instanceof Menupopup)) {
 
 			OpenEvent openEvt = (OpenEvent) e;
 			if (openEvt.isOpen()) {
-				Menupopup popup = (Menupopup)openEvt.getTarget();
+				Menupopup popup = (Menupopup) openEvt.getTarget();
 				Component referencedComponent = openEvt.getReference();
 
 				// set the referenced object in a hidden reference of the popup
-				popup.setAttribute("columnRef", referencedComponent);				
+				popup.setAttribute("columnRef", referencedComponent);
+				if (referencedComponent instanceof Cell) {
+					MKanbanCard card = mapCellColumn.get(referencedComponent);
+					if (card != null) {
+						rightClickedCard = card.getRecordID();
+					}
+				}
 			}
 		} else if (Events.ON_TIMER.equals(e.getName())) {
 			//Auto refresh
@@ -1061,7 +1396,7 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	 * @return true if the user interacted with a list component
 	 */
 	private boolean isInteractionWithAList(Event e) {
-		return Events.ON_SELECT.equals(e.getName()) && e.getTarget() instanceof Listbox;
+		return Events.ON_SELECT.equals(e.getName()) && e.getTarget() instanceof Combobox;
 	}
 	
 	/**
@@ -1108,9 +1443,12 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	}
 	
 	private void changeColumnVisibility(Menuitem selectedItem) {
+		String targetColId = (String) selectedItem.getAttribute(KDB_STATUS_ID_ATTR);
+		if (Util.isEmpty(targetColId))
+			targetColId = selectedItem.getId();
 		Column column = (Column) kanbanPanel.getColumns().getFirstChild();
 		while (column != null) {
-			if(column.getId().equals(selectedItem.getId())) {
+			if (targetColId != null && targetColId.equals(column.getId())) {
 				column.setVisible(selectedItem.isChecked());
 				break;
 			}
@@ -1181,20 +1519,23 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	}
 	
 	private void selectKanbanBoard() {
-		if (kanbanListbox.getSelectedIndex() != -1) {
-
-			KeyNamePair kanbanKeyNamePair = null;
+		Comboitem selected = kanbanListbox.getSelectedItem();
+		if (selected != null) {
+			KeyNamePair kanbanKeyNamePair = selected.getValue();
 			kanbanBoardId = -1;
-			kanbanKeyNamePair = (KeyNamePair) kanbanListbox.getSelectedItem().toKeyNamePair();	
 			if (kanbanKeyNamePair != null)
 				kanbanBoardId = kanbanKeyNamePair.getKey();
+			if (kanbanBoardId == -1) {
+				kanbanListbox.setSelectedItem(null);
+			}
 			fullRefresh();
 		}
 	}
 	
 	private void selectSwimlane() {
-		if (swimlaneListbox.getSelectedIndex() != -1) {
-			selectSwimlane(swimlaneListbox.getValue());
+		Comboitem selected = swimlaneListbox.getSelectedItem();
+		if (selected != null) {
+			selectSwimlane(selected.getValue());
 			repaintCards();
 		}
 	}
@@ -1352,14 +1693,15 @@ public class WKanbanBoard extends KanbanBoard implements IFormController, EventL
 	
 	private void cleanNorthPanel() {
 		List<Component> childsToRemove = new ArrayList<Component>();
-		for (Component component : northPanelHbox.getChildren()) {
-			if (!component.equals(lProcess) 
-					&& !component.equals(kanbanListbox) 
+		for (Component component : northLeftDiv.getChildren()) {
+			if (!component.equals(lProcess)
+					&& !component.equals(kanbanListbox)
 					&& !component.equals(bRefresh))
 				childsToRemove.add(component);
 		}
 		for (Component component : childsToRemove)
-			northPanelHbox.removeChild(component);
+			northLeftDiv.removeChild(component);
+		northRightDiv.getChildren().clear();
 	}
 }
 

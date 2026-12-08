@@ -1,0 +1,1411 @@
+/**********************************************************************
+ * Kanban Board Modern UI/UX Stylesheet for iDempiere v12 (ZK)
+ * Full Light & Dark Mode support (compatible with theme-frontuari
+ * html[data-ftu-theme="dark"] and standard dark-mode selectors).
+ * Scoped cleanly so styles never leak into other iDempiere windows.
+ **********************************************************************/
+
+/* ==========================================================================
+   0. Design Tokens — Light Mode (Default) & Dark Mode
+   ========================================================================== */
+
+:root,
+html[data-ftu-theme="light"] {
+	--kdb-font: var(--ftu-font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+	--kdb-radius-card: 12px;
+	--kdb-radius-ctrl: 9px;
+
+	--kdb-bg-canvas: var(--ftu-bg-canvas, #f1f5f9);
+	--kdb-bg-lane-odd: #f8fafc;
+	--kdb-bg-lane-even: rgba(241, 245, 249, 0.65);
+	--kdb-bg-surface: var(--ftu-bg-surface, #ffffff);
+	--kdb-bg-surface-hover: #ffffff;
+	--kdb-bg-toolbar: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	--kdb-bg-col-header: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	--kdb-bg-col-header-hover: #f1f5f9;
+	--kdb-bg-aux-empty: #f8fafc;
+	--kdb-bg-aux-data: linear-gradient(90deg, #eff6ff 0%, #f0f9ff 100%);
+	--kdb-aux-text: #1e40af;
+
+	--kdb-border: var(--ftu-border-subtle, #e2e8f0);
+	--kdb-border-strong: var(--ftu-border-default, #cbd5e1);
+	--kdb-card-hover-border: #60a5fa;
+
+	--kdb-text-primary: var(--ftu-text-primary, #0f172a);
+	--kdb-text-secondary: var(--ftu-text-secondary, #475569);
+	--kdb-text-muted: var(--ftu-text-muted, #64748b);
+
+	--kdb-brand: var(--ftu-primary, #0d3e84);
+	--kdb-brand-accent: #2563eb;
+	--kdb-brand-soft: #eff6ff;
+
+	--kdb-badge-bg: #e2e8f0;
+	--kdb-badge-text: #334155;
+	--kdb-badge-active-bg: #dbeafe;
+	--kdb-badge-active-text: #1e40af;
+
+	--kdb-prog-track: #e2e8f0;
+	--kdb-prog-divider: #f1f5f9;
+
+	--kdb-btn-sec-bg: #ffffff;
+	--kdb-btn-sec-hover-bg: #eff6ff;
+	--kdb-btn-sec-border: #cbd5e1;
+	--kdb-input-bg: #ffffff;
+
+	--kdb-popup-bg: #ffffff;
+	--kdb-popup-border: #e2e8f0;
+	--kdb-popup-hover-bg: #eff6ff;
+	--kdb-popup-hover-text: #1e40af;
+	--kdb-popup-selected-bg: #dbeafe;
+	--kdb-popup-selected-text: #1e3a8a;
+
+	--kdb-swimlane-bg: linear-gradient(90deg, #e0e7ff 0%, #eff6ff 55%, #f8fafc 100%);
+	--kdb-swimlane-hover-bg: linear-gradient(90deg, #dbeafe 0%, #e0f2fe 55%, #f1f5f9 100%);
+	--kdb-swimlane-border: #c7d2fe;
+	--kdb-swimlane-text: #1e3a8a;
+
+	--kdb-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+	--kdb-shadow-card-hover: 0 18px 34px -8px rgba(13, 62, 132, 0.24), 0 6px 14px -4px rgba(15, 23, 42, 0.12);
+	--kdb-shadow-popup: 0 20px 38px -8px rgba(15, 23, 42, 0.22), 0 6px 14px -4px rgba(15, 23, 42, 0.10);
+
+	--kdb-scroll-track: #e2e8f0;
+	--kdb-scroll-thumb: #94a3b8;
+	--kdb-scroll-thumb-hover: #64748b;
+}
+
+html[data-ftu-theme="dark"],
+html[data-theme="dark"],
+body.dark,
+body.dark-mode {
+	--kdb-bg-canvas: var(--ftu-bg-canvas, #0f1726);
+	--kdb-bg-lane-odd: var(--ftu-bg-surface-subtle, #121c2d);
+	--kdb-bg-lane-even: rgba(11, 18, 32, 0.56);
+	--kdb-bg-surface: var(--ftu-bg-surface, #152033);
+	--kdb-bg-surface-hover: var(--ftu-bg-surface-elevated, #1c2c46);
+	--kdb-bg-toolbar: var(--ftu-header-bg, linear-gradient(180deg, #131e31 0%, #0f1828 100%));
+	--kdb-bg-col-header: linear-gradient(180deg, #1a2840 0%, #152033 100%);
+	--kdb-bg-col-header-hover: #21324f;
+	--kdb-bg-aux-empty: #131d2f;
+	--kdb-bg-aux-data: linear-gradient(90deg, rgba(37, 104, 196, 0.22) 0%, rgba(56, 189, 248, 0.10) 100%);
+	--kdb-aux-text: #7dd3fc;
+
+	--kdb-border: var(--ftu-border-default, #253652);
+	--kdb-border-strong: var(--ftu-border-strong, #3b537a);
+	--kdb-card-hover-border: #60a5fa;
+
+	--kdb-text-primary: var(--ftu-text-primary, #e8eef7);
+	--kdb-text-secondary: var(--ftu-text-secondary, #b4c0d3);
+	--kdb-text-muted: var(--ftu-text-muted, #94a3b8);
+
+	--kdb-brand: var(--ftu-brand-text, #68aaff);
+	--kdb-brand-accent: #38bdf8;
+	--kdb-brand-soft: rgba(96, 165, 250, 0.16);
+
+	--kdb-badge-bg: #1f2f4a;
+	--kdb-badge-text: #94a3b8;
+	--kdb-badge-active-bg: rgba(59, 130, 246, 0.26);
+	--kdb-badge-active-text: #93c5fd;
+
+	--kdb-prog-track: #24344d;
+	--kdb-prog-divider: #22324c;
+
+	--kdb-btn-sec-bg: #1b2940;
+	--kdb-btn-sec-hover-bg: #243757;
+	--kdb-btn-sec-border: #334b70;
+	--kdb-input-bg: var(--ftu-bg-input, #0c1526);
+
+	--kdb-popup-bg: var(--ftu-bg-surface-elevated, #1a273e);
+	--kdb-popup-border: #31476b;
+	--kdb-popup-hover-bg: rgba(96, 165, 250, 0.18);
+	--kdb-popup-hover-text: #93c5fd;
+	--kdb-popup-selected-bg: rgba(37, 99, 235, 0.30);
+	--kdb-popup-selected-text: #bfdbfe;
+
+	--kdb-swimlane-bg: linear-gradient(90deg, #1b2d4d 0%, #16243d 55%, #121c2d 100%);
+	--kdb-swimlane-hover-bg: linear-gradient(90deg, #22385e 0%, #1c2f4f 55%, #162238 100%);
+	--kdb-swimlane-border: #2e456b;
+	--kdb-swimlane-text: #93c5fd;
+
+	--kdb-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.24);
+	--kdb-shadow-card-hover: 0 22px 40px -8px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(96, 165, 250, 0.42), 0 8px 20px -4px rgba(37, 99, 235, 0.30);
+	--kdb-shadow-popup: 0 24px 48px -8px rgba(0, 0, 0, 0.68), 0 8px 18px -4px rgba(0, 0, 0, 0.45);
+
+	--kdb-scroll-track: #131d2f;
+	--kdb-scroll-thumb: #354b6e;
+	--kdb-scroll-thumb-hover: #5578ad;
+}
+
+.kdb-board-root {
+	font-family: var(--kdb-font);
+	background-color: var(--kdb-bg-canvas);
+	color: var(--kdb-text-primary);
+}
+
+/* ==========================================================================
+   1. Layout Frame & Top Control Bar
+   ========================================================================== */
+
+.kdb-board-root .kdb-main-layout,
+.kdb-board-root .kdb-main-layout > .z-borderlayout-icon {
+	background-color: var(--kdb-bg-canvas);
+}
+
+.kdb-board-root .kdb-north-panel,
+.kdb-board-root .kdb-north-panel > .z-north-body {
+	background: var(--kdb-bg-toolbar) !important;
+	border: none !important;
+	border-bottom: 1px solid var(--kdb-border) !important;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+	overflow: visible !important;
+}
+
+.kdb-board-root .kdb-toolbar-panel,
+.kdb-board-root .kdb-toolbar-panel .z-panelchildren {
+	background: transparent !important;
+	border: none !important;
+	height: 100%;
+	padding: 0;
+}
+
+.kdb-board-root .kdb-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	height: 100%;
+	padding: 0 16px;
+	box-sizing: border-box;
+	flex-wrap: nowrap;
+}
+
+.kdb-board-root .kdb-toolbar-left,
+.kdb-board-root .kdb-toolbar-right {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 100%;
+	min-width: 0;
+}
+
+.kdb-board-root .kdb-toolbar-right {
+	margin-left: auto;
+	flex-shrink: 0;
+}
+
+.kdb-board-root .kdb-toolbar-label {
+	font-family: var(--kdb-font);
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--kdb-text-secondary);
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+}
+
+/* Modern Unified Combobox Dropdowns (Process & Swimlane) */
+.kdb-board-root .kdb-combobox.z-combobox {
+	display: inline-flex;
+	align-items: center;
+	position: relative;
+	height: 34px;
+	min-height: 34px;
+	border-radius: var(--kdb-radius-ctrl);
+	background-color: var(--kdb-input-bg);
+	border: 1px solid var(--kdb-border-strong);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+	box-sizing: border-box;
+	transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+	cursor: pointer;
+}
+
+.kdb-board-root .kdb-board-select.z-combobox {
+	width: 280px;
+}
+
+.kdb-board-root .kdb-swimlane-select.z-combobox {
+	width: 195px;
+}
+
+.kdb-board-root .kdb-combobox.z-combobox:hover {
+	border-color: var(--kdb-brand-accent);
+}
+
+.kdb-board-root .kdb-combobox.z-combobox:focus-within,
+.kdb-board-root .kdb-combobox.z-combobox-open {
+	border-color: var(--kdb-brand-accent);
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+.kdb-board-root .kdb-combobox .z-combobox-input {
+	width: 100% !important;
+	height: 32px !important;
+	min-height: 32px !important;
+	line-height: 32px !important;
+	padding: 0 34px 0 12px !important;
+	margin: 0 !important;
+	border: none !important;
+	border-radius: var(--kdb-radius-ctrl) !important;
+	background: transparent !important;
+	color: var(--kdb-text-primary) !important;
+	font-family: var(--kdb-font) !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	box-shadow: none !important;
+	cursor: pointer !important;
+	text-overflow: ellipsis;
+}
+
+.kdb-board-root .kdb-swimlane-select .z-combobox-input {
+	font-weight: 500 !important;
+}
+
+.kdb-board-root .kdb-combobox .z-combobox-input::placeholder {
+	color: var(--kdb-text-muted) !important;
+	font-weight: 500 !important;
+	opacity: 0.85;
+}
+
+.kdb-board-root .kdb-combobox .z-combobox-button {
+	position: absolute !important;
+	right: 3px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 26px !important;
+	height: 26px !important;
+	min-height: 26px !important;
+	padding: 0 !important;
+	border: none !important;
+	border-radius: 6px !important;
+	background: transparent !important;
+	color: var(--kdb-text-muted) !important;
+	display: inline-flex !important;
+	align-items: center;
+	justify-content: center;
+	transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.kdb-board-root .kdb-combobox:hover .z-combobox-button,
+.kdb-board-root .kdb-combobox.z-combobox-open .z-combobox-button {
+	background-color: var(--kdb-brand-soft) !important;
+	color: var(--kdb-brand) !important;
+}
+
+.kdb-board-root .kdb-combobox .z-combobox-button i {
+	font-size: 13px !important;
+	color: inherit !important;
+	transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kdb-board-root .kdb-combobox.z-combobox-open .z-combobox-button i {
+	transform: rotate(180deg);
+}
+
+/* Toolbar Buttons */
+.kdb-board-root .kdb-btn.z-button {
+	height: 34px !important;
+	min-height: 34px !important;
+	padding: 0 14px !important;
+	border-radius: var(--kdb-radius-ctrl) !important;
+	font-family: var(--kdb-font);
+	font-size: 12.5px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.01em;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	cursor: pointer;
+	text-shadow: none !important;
+	transition: transform 0.16s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+/* Refresh Icon Button — Explicitly overrides theme-frontuari white button-icon rule */
+.kdb-board-root .kdb-btn-refresh.z-button {
+	width: 36px !important;
+	min-width: 36px !important;
+	padding: 0 !important;
+	background: var(--kdb-btn-sec-bg) !important;
+	color: var(--kdb-brand) !important;
+	border: 1px solid var(--kdb-btn-sec-border) !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+}
+
+.kdb-board-root .kdb-btn-refresh.z-button [class^="z-icon-"],
+.kdb-board-root .kdb-btn-refresh.z-button [class*=" z-icon-"],
+.kdb-board-root .kdb-btn-refresh.z-button i {
+	color: var(--kdb-brand) !important;
+	font-family: FontAwesome !important;
+	font-weight: 900 !important;
+	font-size: 14px !important;
+	line-height: 1 !important;
+	display: inline-block;
+	transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.kdb-board-root .kdb-btn-refresh.z-button:hover {
+	background: var(--kdb-btn-sec-hover-bg) !important;
+	border-color: var(--kdb-brand-accent) !important;
+	color: var(--kdb-brand-accent) !important;
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18) !important;
+}
+
+.kdb-board-root .kdb-btn-refresh.z-button:hover [class^="z-icon-"],
+.kdb-board-root .kdb-btn-refresh.z-button:hover [class*=" z-icon-"],
+.kdb-board-root .kdb-btn-refresh.z-button:hover i {
+	color: var(--kdb-brand-accent) !important;
+	transform: rotate(180deg);
+}
+
+.kdb-board-root .kdb-btn-filter.z-button {
+	background: linear-gradient(135deg, #0d3e84 0%, #2563eb 100%) !important;
+	color: #ffffff !important;
+	border: 1px solid transparent !important;
+	box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28) !important;
+}
+
+.kdb-board-root .kdb-btn-filter.z-button [class^="z-icon-"] {
+	color: #ffffff !important;
+}
+
+.kdb-board-root .kdb-btn-filter.z-button:hover {
+	background: linear-gradient(135deg, #134ea3 0%, #3b82f6 100%) !important;
+	transform: translateY(-1px);
+	box-shadow: 0 6px 14px rgba(37, 99, 235, 0.34) !important;
+}
+
+.kdb-board-root .kdb-btn-filter-active.z-button {
+	background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.34) !important;
+}
+
+.kdb-board-root .kdb-btn-filter-active.z-button:hover {
+	background: linear-gradient(135deg, #115e59 0%, #14b8a6 100%) !important;
+}
+
+.kdb-board-root .kdb-btn-process.z-button {
+	background: var(--kdb-btn-sec-bg) !important;
+	color: var(--kdb-brand) !important;
+	border: 1px solid var(--kdb-btn-sec-border) !important;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.kdb-board-root .kdb-btn-process.z-button [class^="z-icon-"],
+.kdb-board-root .kdb-btn-process.z-button [class*=" z-icon-"] {
+	color: var(--kdb-brand) !important;
+	font-weight: 900 !important;
+}
+
+.kdb-board-root .kdb-btn-process.z-button:hover {
+	background: var(--kdb-btn-sec-hover-bg) !important;
+	border-color: var(--kdb-brand-accent) !important;
+	color: var(--kdb-brand-accent) !important;
+	transform: translateY(-1px);
+	box-shadow: 0 4px 10px rgba(37, 99, 235, 0.16) !important;
+}
+
+.kdb-board-root .kdb-btn-process.z-button:hover [class^="z-icon-"],
+.kdb-board-root .kdb-btn-process.z-button:hover [class*=" z-icon-"] {
+	color: var(--kdb-brand-accent) !important;
+}
+
+.kdb-board-root .kdb-toolbar-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+/* ==========================================================================
+   2. Board Canvas & Grid Reset (Modern Column Lanes)
+   ========================================================================== */
+
+.kdb-board-root .kdb-center-panel,
+.kdb-board-root .kdb-center-panel > .z-center-body {
+	background-color: var(--kdb-bg-canvas) !important;
+	border: none !important;
+	padding: 0 !important;
+}
+
+.kdb-board-root .kdb-canvas {
+	height: 100%;
+	width: 100%;
+	padding: 12px 14px 16px 14px;
+	box-sizing: border-box;
+	overflow: auto !important;
+	background-color: var(--kdb-bg-canvas);
+}
+
+/* Refined thin scrollbars for the board canvas */
+.kdb-board-root .kdb-canvas::-webkit-scrollbar,
+.kdb-board-root .kdb-grid .z-grid-body::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+
+.kdb-board-root .kdb-canvas::-webkit-scrollbar-track,
+.kdb-board-root .kdb-grid .z-grid-body::-webkit-scrollbar-track {
+	background: var(--kdb-scroll-track);
+	border-radius: 999px;
+}
+
+.kdb-board-root .kdb-canvas::-webkit-scrollbar-thumb,
+.kdb-board-root .kdb-grid .z-grid-body::-webkit-scrollbar-thumb {
+	background: var(--kdb-scroll-thumb);
+	border-radius: 999px;
+}
+
+.kdb-board-root .kdb-canvas::-webkit-scrollbar-thumb:hover,
+.kdb-board-root .kdb-grid .z-grid-body::-webkit-scrollbar-thumb:hover {
+	background: var(--kdb-scroll-thumb-hover);
+}
+
+.kdb-board-root .kdb-grid.z-grid {
+	border: 1px solid var(--kdb-border) !important;
+	border-radius: 14px !important;
+	background-color: var(--kdb-bg-lane-odd) !important;
+	box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+	overflow: hidden;
+}
+
+.kdb-board-root .kdb-grid .z-grid-header {
+	background: var(--kdb-bg-surface) !important;
+	border-bottom: 1px solid var(--kdb-border) !important;
+}
+
+.kdb-board-root .kdb-grid .z-grid-body {
+	background-color: var(--kdb-bg-lane-odd) !important;
+}
+
+/* Strip harsh default ZK Grid borders & hover highlighting */
+.kdb-board-root .kdb-grid .z-row,
+.kdb-board-root .kdb-grid .z-row:hover,
+.kdb-board-root .kdb-grid .z-row > .z-row-inner,
+.kdb-board-root .kdb-grid .z-row:hover > .z-row-inner,
+.kdb-board-root .kdb-grid .z-row > .z-cell,
+.kdb-board-root .kdb-grid .z-row:hover > .z-cell {
+	background: transparent !important;
+	border-top: none !important;
+	border-bottom: none !important;
+	border-left: none !important;
+}
+
+/* Subtle vertical lane dividers between Kanban columns */
+.kdb-board-root .kdb-grid .z-row > .z-cell,
+.kdb-board-root .kdb-grid .z-row > .z-row-inner {
+	border-right: 1px solid var(--kdb-border) !important;
+	vertical-align: top !important;
+}
+
+.kdb-board-root .kdb-grid .z-row > .z-cell:nth-child(even),
+.kdb-board-root .kdb-grid .z-row > .z-row-inner:nth-child(even) {
+	background-color: var(--kdb-bg-lane-even) !important;
+}
+
+.kdb-board-root .kdb-grid .z-row > .z-cell:last-child,
+.kdb-board-root .kdb-grid .z-row > .z-row-inner:last-child {
+	border-right: none !important;
+}
+
+/* ==========================================================================
+   3. Column Headers & KPI Summary Strip (Auxheader)
+   ========================================================================== */
+
+.kdb-board-root .kdb-grid .kdb-col-header.z-column {
+	background: var(--kdb-bg-col-header) !important;
+	border: none !important;
+	border-right: 1px solid var(--kdb-border) !important;
+	border-top: 3px solid #3b82f6 !important;
+	padding: 0 !important;
+	transition: background-color 0.18s ease;
+}
+
+.kdb-board-root .kdb-grid .kdb-col-header.z-column:last-child {
+	border-right: none !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-col-header.z-column:hover {
+	background: var(--kdb-bg-col-header-hover) !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-col-header .z-column-content {
+	padding: 10px 26px 10px 12px !important;
+	line-height: 1.3 !important;
+	color: var(--kdb-text-primary) !important;
+}
+
+/* Rotating refined stage accent top borders */
+.kdb-board-root .kdb-grid .kdb-col-accent-0.z-column { border-top-color: #6366f1 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-1.z-column { border-top-color: #3b82f6 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-2.z-column { border-top-color: #0ea5e9 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-3.z-column { border-top-color: #0284c7 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-4.z-column { border-top-color: #0d9488 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-5.z-column { border-top-color: #10b981 !important; }
+.kdb-board-root .kdb-grid .kdb-col-accent-6.z-column { border-top-color: #f43f5e !important; }
+
+/* WIP Limit Exceeded Column Header */
+.kdb-board-root .kdb-grid .kdb-col-exceed.z-column {
+	border-top: 3px solid #dc2626 !important;
+	background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%) !important;
+}
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-exceed.z-column,
+html[data-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-exceed.z-column {
+	border-top-color: #f87171 !important;
+	background: linear-gradient(180deg, rgba(153, 27, 27, 0.42) 0%, rgba(127, 29, 29, 0.28) 100%) !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-col-exceed .kdb-col-title {
+	color: #991b1b !important;
+}
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-exceed .kdb-col-title,
+html[data-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-exceed .kdb-col-title {
+	color: #fca5a5 !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-col-exceed .kdb-col-badge {
+	background: #dc2626 !important;
+	color: #ffffff !important;
+}
+
+/* Queue Column Header */
+.kdb-board-root .kdb-grid .kdb-col-queue.z-column {
+	border-top: 3px solid #f59e0b !important;
+	background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%) !important;
+}
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-queue.z-column,
+html[data-theme="dark"] .kdb-board-root .kdb-grid .kdb-col-queue.z-column {
+	background: linear-gradient(180deg, rgba(180, 83, 9, 0.34) 0%, rgba(146, 64, 14, 0.22) 100%) !important;
+}
+
+.kdb-board-root .kdb-col-title-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	text-align: left;
+}
+
+.kdb-board-root .kdb-col-title {
+	font-family: var(--kdb-font);
+	font-size: 13px !important;
+	font-weight: 700 !important;
+	color: var(--kdb-text-primary);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 auto;
+}
+
+.kdb-board-root .kdb-col-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 24px;
+	height: 22px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background-color: var(--kdb-badge-bg);
+	color: var(--kdb-badge-text);
+	font-family: var(--kdb-font);
+	font-size: 11.5px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+.kdb-board-root .kdb-col-badge-active {
+	background-color: var(--kdb-badge-active-bg);
+	color: var(--kdb-badge-active-text);
+}
+
+/* Sleek KPI Summary Row (Auxhead) */
+.kdb-board-root .kdb-grid .kdb-auxheader.z-auxheader {
+	background: var(--kdb-bg-aux-empty) !important;
+	border: none !important;
+	border-top: 1px solid var(--kdb-border) !important;
+	border-right: 1px solid var(--kdb-border) !important;
+	padding: 0 !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-auxheader.z-auxheader:last-child {
+	border-right: none !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-auxheader .z-auxheader-content {
+	padding: 6px 10px !important;
+	font-family: var(--kdb-font);
+	font-size: 11.5px !important;
+	font-weight: 600 !important;
+	color: var(--kdb-aux-text) !important;
+	font-variant-numeric: tabular-nums;
+	text-align: left !important;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.kdb-board-root .kdb-grid .kdb-auxheader-has-data.z-auxheader {
+	background: var(--kdb-bg-aux-data) !important;
+}
+
+.kdb-board-root .kdb-grid .kdb-auxheader-empty .z-auxheader-content {
+	color: var(--kdb-text-muted) !important;
+}
+
+/* ==========================================================================
+   4. Modern Floating Kanban Cards, Hover Expand & Drag-Drop Feedback
+   ========================================================================== */
+
+.kdb-board-root .kdb-grid td.kdb-card-cell,
+.kdb-board-root .kdb-grid td.kdb-empty-cell {
+	padding: 9px 11px !important;
+	vertical-align: top !important;
+	position: relative;
+	overflow: visible !important;
+	z-index: 1;
+}
+
+/* Elevate hovered cell so the expanded card floats smoothly above neighbors */
+.kdb-board-root .kdb-grid td.kdb-card-cell:hover {
+	z-index: 25;
+}
+
+.kdb-board-root .kdb-grid td.kdb-empty-cell {
+	min-height: 28px;
+}
+
+/* Card Surface */
+.kdb-board-root .kdb-card {
+	position: relative;
+	z-index: 1;
+	display: block;
+	background: var(--kdb-bg-surface);
+	border: 1px solid var(--kdb-border);
+	border-radius: var(--kdb-radius-card);
+	padding: 11px 13px 12px 13px;
+	box-shadow: var(--kdb-shadow-card);
+	text-align: left;
+	box-sizing: border-box;
+	overflow: hidden;
+	cursor: grab;
+	transform-origin: center center;
+	will-change: transform, box-shadow;
+	transition:
+		transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+		box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+		border-color 0.20s ease,
+		background-color 0.20s ease;
+}
+
+/* Cursor Hover Expands Effect */
+.kdb-board-root .kdb-card:hover {
+	transform: translateY(-4px) scale(1.032);
+	z-index: 30;
+	border-color: var(--kdb-card-hover-border);
+	box-shadow: var(--kdb-shadow-card-hover);
+	background: var(--kdb-bg-surface-hover);
+}
+
+.kdb-board-root .kdb-card:active {
+	cursor: grabbing;
+	transform: translateY(-1px) scale(0.992);
+}
+
+.kdb-board-root .kdb-card-readonly {
+	cursor: pointer;
+}
+
+.kdb-board-root .kdb-card-queued {
+	background: linear-gradient(180deg, #fffdf5 0%, #ffffff 100%);
+	border-style: dashed;
+	border-color: #fcd34d;
+	cursor: pointer;
+}
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-queued,
+html[data-theme="dark"] .kdb-board-root .kdb-card-queued {
+	background: linear-gradient(180deg, rgba(180, 83, 9, 0.20) 0%, #152033 100%);
+	border-color: #d97706;
+}
+
+.kdb-board-root .kdb-card > .z-vlayout-inner {
+	padding-bottom: 0 !important;
+}
+
+/* Staggered Card Entrance Animation
+   IMPORTANT: Uses fill-mode 'backwards' (NOT 'both') so that once entrance completes,
+   CSS animation origin releases 'transform' and :hover expand transitions work freely. */
+.kdb-board-root .kdb-card-animate {
+	animation: kdbCardFadeSlide 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	animation-delay: var(--kdb-delay, 0ms);
+}
+
+@keyframes kdbCardFadeSlide {
+	0% {
+		opacity: 0;
+		transform: translateY(12px) scale(0.975);
+	}
+	100% {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+/* Card Body & Typography */
+.kdb-board-root .kdb-card-body {
+	width: 100%;
+	overflow-wrap: break-word;
+	word-break: break-word;
+	color: var(--kdb-text-primary);
+}
+
+.kdb-board-root .kdb-card-html {
+	font-family: var(--kdb-font) !important;
+	font-size: 12.5px !important;
+	line-height: 1.45 !important;
+	color: var(--kdb-text-primary);
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+.kdb-board-root .kdb-card-html * {
+	font-family: var(--kdb-font) !important;
+}
+
+/* Dark Mode Auto-Adaptation for Inline Light-Palette Card HTML Templates */
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html,
+html[data-theme="dark"] .kdb-board-root .kdb-card-html,
+body.dark .kdb-board-root .kdb-card-html,
+body.dark-mode .kdb-board-root .kdb-card-html {
+	color: #e2e8f0 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0f172a" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1e293b" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#111827" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#000" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0f172a" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1e293b" i] {
+	color: #f1f5f9 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#334155" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#475569" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#334155" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#475569" i] {
+	color: #cbd5e1 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#64748b" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#6b7280" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#64748b" i] {
+	color: #94a3b8 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1e3a8a" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1d4ed8" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1e40af" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1e3a8a" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#1d4ed8" i] {
+	color: #93c5fd !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0369a1" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0284c7" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0369a1" i] {
+	color: #38bdf8 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#047857" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0f766e" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#15803d" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#16a34a" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#047857" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#0f766e" i] {
+	color: #34d399 !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#6d28d9" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#7c3aed" i],
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="#5b21b6" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="#6d28d9" i] {
+	color: #c4b5fd !important;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-card-html [style*="border-top" i],
+html[data-theme="dark"] .kdb-board-root .kdb-card-html [style*="border-top" i] {
+	border-top-color: #243552 !important;
+}
+
+.kdb-board-root .kdb-card-line-title {
+	display: block;
+	font-size: 13px !important;
+	font-weight: 700 !important;
+	color: var(--kdb-brand);
+	margin-bottom: 3px;
+	line-height: 1.35;
+}
+
+.kdb-board-root .kdb-card-line {
+	display: block;
+	font-size: 12px !important;
+	color: var(--kdb-text-secondary);
+	line-height: 1.4;
+}
+
+/* ZK Drag & Drop Target Highlight */
+.kdb-board-root .kdb-card-cell.z-drag-over,
+.kdb-board-root .kdb-empty-cell.z-drag-over {
+	background-color: rgba(37, 99, 235, 0.12) !important;
+	outline: 2px dashed #3b82f6 !important;
+	outline-offset: -4px;
+	border-radius: 10px;
+}
+
+.kdb-board-root .kdb-card-cell.z-drag-over .kdb-card {
+	border-color: #3b82f6;
+	box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.24);
+}
+
+/* ==========================================================================
+   5. Top-of-Card Completion Progress Bar + Reload Fill & Shimmer Animation
+   ========================================================================== */
+
+.kdb-board-root .kdb-progress-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	margin-bottom: 9px;
+	padding-bottom: 7px;
+	border-bottom: 1px solid var(--kdb-prog-divider);
+}
+
+.kdb-board-root .kdb-progress-track {
+	position: relative;
+	flex: 1 1 auto;
+	height: 7px;
+	border-radius: 999px;
+	background-color: var(--kdb-prog-track);
+	overflow: hidden;
+	box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.14);
+	transition: transform 0.22s ease;
+}
+
+.kdb-board-root .kdb-card:hover .kdb-progress-track {
+	transform: scaleY(1.16);
+}
+
+.kdb-board-root .kdb-progress-fill {
+	position: relative;
+	height: 100%;
+	border-radius: 999px;
+	transform-origin: left center;
+	will-change: transform;
+	animation: kdbProgressReload 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	animation-delay: var(--kdb-bar-delay, 80ms);
+	overflow: hidden;
+}
+
+/* Shimmer highlight sweep on card load & subtle re-sweep on card hover */
+.kdb-board-root .kdb-progress-fill::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: -60%;
+	width: 55%;
+	height: 100%;
+	background: linear-gradient(
+		90deg,
+		rgba(255, 255, 255, 0) 0%,
+		rgba(255, 255, 255, 0.58) 50%,
+		rgba(255, 255, 255, 0) 100%
+	);
+	transform: skewX(-20deg);
+	animation: kdbProgressShimmer 1.15s ease-out backwards;
+	animation-delay: calc(var(--kdb-bar-delay, 80ms) + 220ms);
+}
+
+.kdb-board-root .kdb-card:hover .kdb-progress-fill::after {
+	animation: kdbProgressHoverGlow 0.9s ease-in-out 1;
+}
+
+@keyframes kdbProgressReload {
+	0% {
+		transform: scaleX(0);
+		opacity: 0.45;
+	}
+	100% {
+		transform: scaleX(1);
+		opacity: 1;
+	}
+}
+
+@keyframes kdbProgressShimmer {
+	0% {
+		left: -60%;
+	}
+	100% {
+		left: 130%;
+	}
+}
+
+@keyframes kdbProgressHoverGlow {
+	0% {
+		left: -60%;
+	}
+	100% {
+		left: 130%;
+	}
+}
+
+.kdb-board-root .kdb-progress-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 38px;
+	padding: 2px 7px;
+	border-radius: 999px;
+	font-family: var(--kdb-font);
+	font-size: 10.5px !important;
+	font-weight: 700 !important;
+	line-height: 1.25 !important;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.02em;
+	flex-shrink: 0;
+}
+
+/* Progress Semantic Color Tiers — Light Mode */
+.kdb-board-root .kdb-prog-zero .kdb-progress-track {
+	background-color: #ffe4e6;
+}
+.kdb-board-root .kdb-prog-zero .kdb-progress-fill {
+	background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+}
+.kdb-board-root .kdb-prog-zero .kdb-progress-badge {
+	background-color: #ffe4e6;
+	color: #be123c;
+}
+
+.kdb-board-root .kdb-prog-low .kdb-progress-fill {
+	background: linear-gradient(90deg, #d97706 0%, #f59e0b 60%, #fbbf24 100%);
+}
+.kdb-board-root .kdb-prog-low .kdb-progress-badge {
+	background-color: #fef3c7;
+	color: #b45309;
+}
+
+.kdb-board-root .kdb-prog-mid .kdb-progress-fill {
+	background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 55%, #38bdf8 100%);
+}
+.kdb-board-root .kdb-prog-mid .kdb-progress-badge {
+	background-color: #dbeafe;
+	color: #1d4ed8;
+}
+
+.kdb-board-root .kdb-prog-high .kdb-progress-fill {
+	background: linear-gradient(90deg, #0f766e 0%, #0d9488 55%, #10b981 100%);
+}
+.kdb-board-root .kdb-prog-high .kdb-progress-badge {
+	background-color: #ccfbf1;
+	color: #0f766e;
+}
+
+.kdb-board-root .kdb-prog-done .kdb-progress-fill {
+	background: linear-gradient(90deg, #047857 0%, #10b981 60%, #34d399 100%);
+}
+.kdb-board-root .kdb-prog-done .kdb-progress-badge {
+	background-color: #d1fae5;
+	color: #047857;
+}
+
+/* Progress Semantic Color Tiers — Dark Mode Luminous Pills */
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-zero .kdb-progress-track,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-zero .kdb-progress-track {
+	background-color: rgba(244, 63, 94, 0.22);
+}
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-zero .kdb-progress-badge,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-zero .kdb-progress-badge {
+	background-color: rgba(244, 63, 94, 0.22);
+	color: #fda4af;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-low .kdb-progress-badge,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-low .kdb-progress-badge {
+	background-color: rgba(245, 158, 11, 0.22);
+	color: #fcd34d;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-mid .kdb-progress-badge,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-mid .kdb-progress-badge {
+	background-color: rgba(59, 130, 246, 0.24);
+	color: #93c5fd;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-high .kdb-progress-badge,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-high .kdb-progress-badge {
+	background-color: rgba(20, 184, 166, 0.22);
+	color: #5eead4;
+}
+
+html[data-ftu-theme="dark"] .kdb-board-root .kdb-prog-done .kdb-progress-badge,
+html[data-theme="dark"] .kdb-board-root .kdb-prog-done .kdb-progress-badge {
+	background-color: rgba(16, 185, 129, 0.24);
+	color: #6ee7b7;
+}
+
+/* ==========================================================================
+   6. Swimlane Group Rows
+   ========================================================================== */
+
+.kdb-board-root .kdb-grid .kdb-swimlane-row > .z-cell,
+.kdb-board-root .kdb-grid .kdb-swimlane-row > .z-row-inner {
+	background: var(--kdb-swimlane-bg) !important;
+	border-top: 1px solid var(--kdb-swimlane-border) !important;
+	border-bottom: 1px solid var(--kdb-swimlane-border) !important;
+	border-right: none !important;
+	padding: 8px 14px !important;
+	cursor: pointer;
+	transition: background 0.18s ease;
+}
+
+.kdb-board-root .kdb-grid .kdb-swimlane-row:hover > .z-cell,
+.kdb-board-root .kdb-grid .kdb-swimlane-row:hover > .z-row-inner {
+	background: var(--kdb-swimlane-hover-bg) !important;
+}
+
+.kdb-board-root .kdb-swimlane-label {
+	font-family: var(--kdb-font);
+	font-size: 12.5px !important;
+	font-weight: 700 !important;
+	color: var(--kdb-swimlane-text);
+	letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+   7. Elegant Portaled Popups: Combobox Dropdown, Right-Click Menu & Quick Filter
+      (Top-level selectors because ZK portals popups directly under z-page)
+   ========================================================================== */
+
+/* Modern Styled Combobox Dropdown Popover (Process & Swimlane Selector) */
+.z-combobox-popup:has(.kdb-comboitem) {
+	background: var(--kdb-popup-bg) !important;
+	border: 1px solid var(--kdb-popup-border) !important;
+	border-radius: 12px !important;
+	padding: 6px !important;
+	margin-top: 4px;
+	max-height: 320px !important;
+	box-shadow: var(--kdb-shadow-popup) !important;
+	animation: kdbMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	font-family: var(--kdb-font);
+}
+
+.z-combobox-popup:has(.kdb-comboitem) .z-combobox-content {
+	background: transparent !important;
+	padding: 0 !important;
+}
+
+.z-combobox-popup .kdb-comboitem.z-comboitem {
+	display: flex !important;
+	align-items: center;
+	gap: 9px;
+	padding: 9px 12px !important;
+	margin: 2px 0;
+	border-radius: 8px !important;
+	border: none !important;
+	background: transparent !important;
+	color: var(--kdb-text-primary) !important;
+	font-family: var(--kdb-font) !important;
+	font-size: 13px !important;
+	font-weight: 500 !important;
+	line-height: 1.35 !important;
+	cursor: pointer;
+	transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.z-combobox-popup .kdb-comboitem .z-comboitem-image,
+.z-combobox-popup .kdb-comboitem [class^="z-icon-"],
+.z-combobox-popup .kdb-comboitem [class*=" z-icon-"] {
+	color: var(--kdb-brand-accent) !important;
+	font-size: 13px !important;
+	width: 16px;
+	text-align: center;
+	flex-shrink: 0;
+	opacity: 0.85;
+	transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.z-combobox-popup .kdb-comboitem .z-comboitem-text {
+	color: inherit !important;
+	flex: 1 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.z-combobox-popup .kdb-comboitem.z-comboitem:hover {
+	background-color: var(--kdb-popup-hover-bg) !important;
+	color: var(--kdb-popup-hover-text) !important;
+	transform: translateX(2px);
+}
+
+.z-combobox-popup .kdb-comboitem.z-comboitem:hover [class^="z-icon-"] {
+	opacity: 1;
+	transform: scale(1.08);
+}
+
+.z-combobox-popup .kdb-comboitem.z-comboitem-selected {
+	background-color: var(--kdb-popup-selected-bg) !important;
+	color: var(--kdb-popup-selected-text) !important;
+	font-weight: 700 !important;
+}
+
+.z-combobox-popup .kdb-comboitem.z-comboitem-selected::after {
+	content: "\f00c";
+	font-family: FontAwesome;
+	font-weight: 900;
+	font-size: 11px;
+	color: var(--kdb-brand-accent);
+	margin-left: auto;
+	padding-left: 8px;
+}
+
+.z-combobox-popup .kdb-comboitem-placeholder.z-comboitem {
+	color: var(--kdb-text-muted) !important;
+	font-style: italic;
+}
+
+/* Right-Click Context Menus */
+.kdb-menupopup.z-menupopup {
+	background: var(--kdb-popup-bg) !important;
+	border: 1px solid var(--kdb-popup-border) !important;
+	border-radius: 12px !important;
+	padding: 6px !important;
+	min-width: 245px;
+	box-shadow: var(--kdb-shadow-popup) !important;
+	animation: kdbMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	font-family: var(--kdb-font);
+}
+
+@keyframes kdbMenuPopIn {
+	0% {
+		opacity: 0;
+		transform: scale(0.96) translateY(-4px);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1) translateY(0);
+	}
+}
+
+/* Remove legacy ZK vertical left-stripe line inside Menupopup */
+.kdb-menupopup .z-menupopup-separator {
+	display: none !important;
+}
+
+.kdb-menupopup .z-menupopup-content {
+	background: transparent !important;
+	padding: 0 !important;
+}
+
+.kdb-menupopup .z-menuseparator {
+	height: 1px !important;
+	margin: 5px 6px !important;
+	background-color: var(--kdb-border) !important;
+	border: none !important;
+}
+
+/* Menu Section Header (non-clickable title) */
+.kdb-menupopup .kdb-menu-header.z-menuitem,
+.kdb-menupopup .kdb-menu-header.z-menuitem-disabled {
+	opacity: 1 !important;
+	cursor: default !important;
+}
+
+.kdb-menupopup .kdb-menu-header .z-menuitem-content {
+	padding: 6px 10px 5px 10px !important;
+	background: transparent !important;
+	color: var(--kdb-text-muted) !important;
+	font-size: 10.5px !important;
+	font-weight: 700 !important;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	cursor: default !important;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.kdb-menupopup .kdb-menu-header .z-menuitem-content:hover {
+	background: transparent !important;
+	transform: none !important;
+}
+
+/* Elegant Interactive Menu Items */
+.kdb-menupopup .z-menuitem .z-menuitem-content {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px !important;
+	margin: 2px 0;
+	border-radius: 8px !important;
+	color: var(--kdb-text-primary) !important;
+	font-size: 13px !important;
+	font-weight: 500 !important;
+	line-height: 1.3 !important;
+	background: transparent !important;
+	border: none !important;
+	transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.kdb-menupopup .z-menuitem .z-menuitem-icon,
+.kdb-menupopup .z-menuitem .z-menuitem-image,
+.kdb-menupopup .z-menuitem .z-menuitem-content [class^="z-icon-"],
+.kdb-menupopup .z-menuitem .z-menuitem-content [class*=" z-icon-"] {
+	position: static !important;
+	margin: 0 !important;
+	width: 18px;
+	text-align: center;
+	font-size: 14px;
+	color: var(--kdb-brand-accent);
+	flex-shrink: 0;
+	transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.kdb-menupopup .kdb-menu-header .z-menuitem-content [class^="z-icon-"],
+.kdb-menupopup .kdb-menu-header .z-menuitem-content [class*=" z-icon-"] {
+	color: var(--kdb-brand-accent) !important;
+	font-size: 12px !important;
+	width: 14px;
+}
+
+.kdb-menupopup .z-menuitem .z-menuitem-text {
+	padding-left: 0 !important;
+	line-height: 1.3;
+}
+
+.kdb-menupopup .z-menuitem:not(.kdb-menu-header):hover .z-menuitem-content,
+.kdb-menupopup .z-menuitem-hover:not(.kdb-menu-header) .z-menuitem-content {
+	background-color: var(--kdb-popup-hover-bg) !important;
+	color: var(--kdb-popup-hover-text) !important;
+	transform: translateX(2px);
+}
+
+.kdb-menupopup .z-menuitem:not(.kdb-menu-header):hover .z-menuitem-icon,
+.kdb-menupopup .z-menuitem:not(.kdb-menu-header):hover [class^="z-icon-"] {
+	transform: scale(1.1);
+}
+
+/* Semantic Process Accents inside Right-Click Menu */
+.kdb-menupopup .kdb-menuitem-success .z-menuitem-icon,
+.kdb-menupopup .kdb-menuitem-success [class^="z-icon-"] {
+	color: #10b981 !important;
+}
+.kdb-menupopup .kdb-menuitem-success:hover .z-menuitem-content {
+	background-color: rgba(16, 185, 129, 0.14) !important;
+	color: #059669 !important;
+}
+html[data-ftu-theme="dark"] .kdb-menupopup .kdb-menuitem-success:hover .z-menuitem-content,
+html[data-theme="dark"] .kdb-menupopup .kdb-menuitem-success:hover .z-menuitem-content {
+	color: #6ee7b7 !important;
+}
+
+.kdb-menupopup .kdb-menuitem-danger .z-menuitem-icon,
+.kdb-menupopup .kdb-menuitem-danger [class^="z-icon-"] {
+	color: #f43f5e !important;
+}
+.kdb-menupopup .kdb-menuitem-danger:hover .z-menuitem-content {
+	background-color: rgba(244, 63, 94, 0.14) !important;
+	color: #e11d48 !important;
+}
+html[data-ftu-theme="dark"] .kdb-menupopup .kdb-menuitem-danger:hover .z-menuitem-content,
+html[data-theme="dark"] .kdb-menupopup .kdb-menuitem-danger:hover .z-menuitem-content {
+	color: #fda4af !important;
+}
+
+.kdb-menupopup .kdb-menuitem-info .z-menuitem-icon,
+.kdb-menupopup .kdb-menuitem-info [class^="z-icon-"] {
+	color: #0ea5e9 !important;
+}
+.kdb-menupopup .kdb-menuitem-info:hover .z-menuitem-content {
+	background-color: rgba(14, 165, 233, 0.14) !important;
+	color: #0284c7 !important;
+}
+html[data-ftu-theme="dark"] .kdb-menupopup .kdb-menuitem-info:hover .z-menuitem-content,
+html[data-theme="dark"] .kdb-menupopup .kdb-menuitem-info:hover .z-menuitem-content {
+	color: #7dd3fc !important;
+}
+
+.kdb-menupopup .kdb-menuitem-zoom .z-menuitem-icon,
+.kdb-menupopup .kdb-menuitem-zoom [class^="z-icon-"] {
+	color: var(--kdb-text-muted) !important;
+}
+.kdb-menupopup .kdb-menuitem-zoom:hover .z-menuitem-content {
+	background-color: var(--kdb-popup-hover-bg) !important;
+	color: var(--kdb-text-primary) !important;
+}
+
+.kdb-menupopup .z-menuitem-checkable:not(.z-menuitem-checked) .z-menuitem-icon {
+	color: transparent !important;
+}
+
+.kdb-menupopup .z-menuitem-checked .z-menuitem-icon {
+	color: #10b981 !important;
+}
+
+/* Quick Filter Popover */
+.kdb-filter-popup.z-popup {
+	background: var(--kdb-popup-bg) !important;
+	border: 1px solid var(--kdb-popup-border) !important;
+	border-radius: 14px !important;
+	padding: 0 !important;
+	box-shadow: var(--kdb-shadow-popup) !important;
+	animation: kdbMenuPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	min-width: 340px;
+}
+
+.kdb-filter-popup .z-popup-content {
+	padding: 14px 16px !important;
+	font-family: var(--kdb-font);
+	color: var(--kdb-text-primary);
+}
+
+.kdb-filter-popup-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-bottom: 10px;
+	margin-bottom: 10px;
+	border-bottom: 1px solid var(--kdb-border);
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--kdb-brand);
+	letter-spacing: 0.02em;
+}
+
+.kdb-filter-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 8px;
+}
+
+.kdb-filter-label {
+	text-align: right;
+	font-weight: 600;
+	color: var(--kdb-text-secondary) !important;
+}
+
+/* Accessibility: Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+	.kdb-board-root .kdb-card-animate,
+	.kdb-board-root .kdb-progress-fill,
+	.kdb-board-root .kdb-progress-fill::after,
+	.kdb-menupopup.z-menupopup,
+	.kdb-filter-popup.z-popup,
+	.z-combobox-popup:has(.kdb-comboitem) {
+		animation: none !important;
+	}
+	.kdb-board-root .kdb-card,
+	.kdb-menupopup .z-menuitem .z-menuitem-content,
+	.z-combobox-popup .kdb-comboitem.z-comboitem {
+		transition: none !important;
+	}
+}

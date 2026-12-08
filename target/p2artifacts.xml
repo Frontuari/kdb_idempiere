@@ -1,26 +1,26 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <?artifactRepository version='1.1.0'?>
 <artifacts size='2'>
-  <artifact classifier='osgi.bundle' id='kanbanBoard' version='12.0.0.202611271437'>
+  <artifact classifier='osgi.bundle' id='kanbanBoard' version='12.0.0.202612082103'>
     <properties size='9'>
-      <property name='artifact.size' value='260092'/>
-      <property name='download.size' value='260092'/>
-      <property name='download.checksum.sha-512' value='19abc6fae4a1ca8352680befca778555f48870884b4ef74543e6e3fa06c9a4f821974e08b66c71ae72b4e12abf592c18e3d53fdb0a52860a09336b69dc6a9029'/>
-      <property name='download.checksum.sha-1' value='f191c6e5df486074c43b74766b429868d5458184'/>
-      <property name='download.checksum.sha-256' value='ace109d01e84ba7716d9551b282fe3934b6798a7cee3631ecd6c6805282c5f2a'/>
+      <property name='artifact.size' value='279513'/>
+      <property name='download.size' value='279513'/>
+      <property name='download.checksum.sha-512' value='966b6e484708e116e5286fa37ebef9efb01c80ee19ee776d4e724f92b9c6eed934be7026e12babdeec6bb58be73a07cf96363c857323e1ba77fed26c0bfe3cc6'/>
+      <property name='download.checksum.sha-1' value='f74e02427b1c8cd6a256ca9db3df3ebe423060cf'/>
+      <property name='download.checksum.sha-256' value='3266f537c5b01f902be4f0e5dc20b3e15589be0fae5f9b6a568280155a989cdd'/>
       <property name='maven-groupId' value='org.idempiere'/>
       <property name='maven-artifactId' value='kanbanBoard'/>
       <property name='maven-version' value='12.0.0-SNAPSHOT'/>
       <property name='maven-type' value='eclipse-plugin'/>
     </properties>
   </artifact>
-  <artifact classifier='osgi.bundle' id='kanbanBoard.source' version='12.0.0.202611271437'>
+  <artifact classifier='osgi.bundle' id='kanbanBoard.source' version='12.0.0.202612082103'>
     <properties size='10'>
-      <property name='artifact.size' value='83545'/>
-      <property name='download.size' value='83545'/>
-      <property name='download.checksum.sha-512' value='d9ef5fb19f1918c3642b470cacda45ebbfeccce62974b788df5ba74f369ce124bb1f1d2318689b888b6df097a191947026e45b0cbf74821e04011d14ddf15e80'/>
-      <property name='download.checksum.sha-1' value='fb0f263106aa961a673e1be343a998e624959853'/>
-      <property name='download.checksum.sha-256' value='4d75df0aa2fd49f7815a9d6e60a4a3be90478a81357562552376a6b8c1e3515c'/>
+      <property name='artifact.size' value='97314'/>
+      <property name='download.size' value='97314'/>
+      <property name='download.checksum.sha-512' value='ad3a6ba62ae9798a759c0d9a9d5b91d804d40424094034b14bd8016959ac19234b2ad0226814ca026fa85c4314521fb0707881cc16dad89dabf6bd12cb4ef250'/>
+      <property name='download.checksum.sha-1' value='9ae6cabf34e884c9ebdf9ed65877b221ee40b50f'/>
+      <property name='download.checksum.sha-256' value='1b680251f29185346af7a81cb98974314f273b1f3c942e35d938be2d575176db'/>
       <property name='maven-groupId' value='org.idempiere'/>
       <property name='maven-artifactId' value='kanbanBoard'/>
       <property name='maven-version' value='12.0.0-SNAPSHOT'/>
